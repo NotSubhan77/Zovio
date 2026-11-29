@@ -268,7 +268,10 @@
         finish(new Error('Google Drive authorization timed out after 3 minutes'));
       }, 180000);
 
-      const url = `https://zovio.up.railway.app/desktop-auth.html?action=drive&session=${encodeURIComponent(sessionId)}${hintEmail ? `&email=${encodeURIComponent(hintEmail)}` : ''}`;
+      const authOrigin = (/^https?:/i.test(window.location.origin) && !/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname))
+        ? window.location.origin
+        : (window.ZOVIO_PUBLIC_ORIGIN || 'https://zovio.pages.dev');
+      const url = `${authOrigin}/desktop-auth.html?action=drive&session=${encodeURIComponent(sessionId)}${hintEmail ? `&email=${encodeURIComponent(hintEmail)}` : ''}`;
       if (global.openZovioExternal) {
         global.openZovioExternal(url);
       } else {

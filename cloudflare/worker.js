@@ -206,7 +206,7 @@ export default {
       return jsonResponse({
         ok: true,
         service: "zovio-cloudflare-edge",
-        version: env.APP_VERSION || "1.1.21",
+        version: env.APP_VERSION || "1.1.22",
         durableObjects: true,
         r2Bound: Boolean(env.ZOVIO_MEDIA),
         razorpayConfigured: Boolean(keyId),
@@ -216,7 +216,7 @@ export default {
     }
 
     if (url.pathname === "/api/app/version" && request.method === "GET") {
-      const ver = env.APP_VERSION || "1.1.21";
+      const ver = env.APP_VERSION || "1.1.22";
       return jsonResponse({
         version: ver,
         buildHash: `zovio-v${ver}`,

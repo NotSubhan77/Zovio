@@ -38,3 +38,4 @@ mobile/android/capacitor-cordova-android-plugins/build/
 mobile/android/local.properties
 mobile/android/*.iml
 mobile/android/app/*.iml
+dist-pages/
