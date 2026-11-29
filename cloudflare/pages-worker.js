@@ -86,11 +86,27 @@ export default {
       return jsonResponse({
         ok: true,
         service: "zovio-cloudflare-pages",
-        version: env.APP_VERSION || "1.1.22",
+        version: env.APP_VERSION || "1.1.23",
         razorpayConfigured: Boolean(keyId),
         serverOrderEnabled: Boolean(keyId && keySecret),
         testMode,
       }, 200, origin);
+    }
+
+    // 1b. Same-Origin Firebase Auth Proxy (`/__/auth/*`, `/__/firebase/*`) directly to Firebase Hosting
+    if (url.pathname.startsWith("/__/auth") || url.pathname.startsWith("/__/firebase")) {
+      const fbProject = String(env.FIREBASE_PROJECT_ID || "fireupp-d5c92").trim();
+      const fbHost = `${fbProject}.firebaseapp.com`;
+      const fbUrl = new URL(url.pathname + url.search, `https://${fbHost}`);
+      const fbHeaders = new Headers(request.headers);
+      fbHeaders.set("host", fbHost);
+      fbHeaders.delete("content-length");
+      return fetch(new Request(fbUrl.toString(), {
+        method: request.method,
+        headers: fbHeaders,
+        body: request.method === "GET" || request.method === "HEAD" ? undefined : request.body,
+        redirect: "manual",
+      }));
     }
 
     // 2. Native SpendTrace-pattern Razorpay Endpoints

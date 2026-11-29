@@ -1,5 +1,5 @@
-const BASE_URL = 'https://zovio.up.railway.app';
-const WS_URL = 'wss://zovio.up.railway.app';
+const BASE_URL = 'https://zovio-e4n.pages.dev';
+const WS_URL = 'wss://zovio-e4n.pages.dev';
 
 class ApiClient {
   constructor() {

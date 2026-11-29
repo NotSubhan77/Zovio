@@ -268,9 +268,10 @@
         finish(new Error('Google Drive authorization timed out after 3 minutes'));
       }, 180000);
 
-      const authOrigin = (/^https?:/i.test(window.location.origin) && !/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname))
+      const isNonProdOrLegacy = /^(localhost|127\.0\.0\.1|zovio\.up\.railway\.app)$/i.test(window.location.hostname);
+      const authOrigin = (/^https?:/i.test(window.location.origin) && !isNonProdOrLegacy)
         ? window.location.origin
-        : (window.ZOVIO_PUBLIC_ORIGIN || 'https://zovio.pages.dev');
+        : (window.ZOVIO_PUBLIC_ORIGIN || 'https://zovio-e4n.pages.dev');
       const url = `${authOrigin}/desktop-auth.html?action=drive&session=${encodeURIComponent(sessionId)}${hintEmail ? `&email=${encodeURIComponent(hintEmail)}` : ''}`;
       if (global.openZovioExternal) {
         global.openZovioExternal(url);
