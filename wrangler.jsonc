@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "zovio",
   "main": "cloudflare/worker.js",
-  "compatibility_date": "2026-11-30",
+  "compatibility_date": "2026-11-29",
   "compatibility_flags": ["nodejs_compat"],
   "account_id": "c05646ceff6d30fd210bc9f053870be5",
   "observability": {
@@ -14,7 +14,7 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/ws", "/ws/*", "/download/*"]
+    "run_worker_first": ["/", "/api/*", "/ws", "/ws/*", "/__/auth/*", "/__/firebase/*", "/download/*"]
   },
   "durable_objects": {
     "bindings": [
@@ -35,7 +35,7 @@
     }
   ],
   "vars": {
-    "APP_VERSION": "1.1.23",
+    "APP_VERSION": "1.1.24",
     "RAZORPAY_KEY_ID": "rzp_test_TzXvVUr1oeHz60"
   }
   // Enable R2 in Cloudflare Dashboard, create bucket `zovio-media`, then uncomment:

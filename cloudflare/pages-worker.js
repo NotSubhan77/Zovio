@@ -8,7 +8,7 @@
  *  - WebSocket & REST proxy bridge to `env.LEGACY_ORIGIN_URL` (default https://zovio.up.railway.app during cutover)
  */
 const DEFAULT_RAZORPAY_TEST_KEY_ID = "rzp_test_TzXvVUr1oeHz60";
-const DEFAULT_LEGACY_ORIGIN = "https://zovio.up.railway.app";
+const DEFAULT_LEGACY_ORIGIN = "https://zovio.mahapatrasubhan07.workers.dev";
 const PAYMENT_ID_RE = /^pay_[A-Za-z0-9]{10,24}$/;
 const ORDER_ID_RE = /^order_[A-Za-z0-9]{10,24}$/;
 
@@ -86,7 +86,7 @@ export default {
       return jsonResponse({
         ok: true,
         service: "zovio-cloudflare-pages",
-        version: env.APP_VERSION || "1.1.23",
+        version: env.APP_VERSION || "1.1.24",
         razorpayConfigured: Boolean(keyId),
         serverOrderEnabled: Boolean(keyId && keySecret),
         testMode,
