@@ -285,6 +285,84 @@
   };
   const aiIco = name => AI_SVGS[name] || AI_SVGS.sparkle;
 
+  function renderMarkdownBlocks(mdText) {
+    const raw = String(mdText || '').replace(/\r\n/g, '\n').trim();
+    if (!raw) return '';
+    const lines = raw.split('\n');
+    const out = [];
+    let listTag = '';
+    let inCode = false;
+    let codeBuf = [];
+    const closeList = () => {
+      if (listTag) {
+        out.push(`</${listTag}>`);
+        listTag = '';
+      }
+    };
+    for (const rawLine of lines) {
+      const trimmed = rawLine.trim();
+      if (/^```/.test(trimmed)) {
+        closeList();
+        if (!inCode) {
+          inCode = true;
+          codeBuf = [];
+        } else {
+          out.push(`<pre><code>${esc(codeBuf.join('\n'))}</code></pre>`);
+          inCode = false;
+          codeBuf = [];
+        }
+        continue;
+      }
+      if (inCode) {
+        codeBuf.push(rawLine);
+        continue;
+      }
+      if (!trimmed) {
+        closeList();
+        continue;
+      }
+      if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+        closeList();
+        out.push('<hr>');
+        continue;
+      }
+      const hm = trimmed.match(/^(#{1,4})\s+(.+)$/);
+      if (hm) {
+        closeList();
+        const lvl = Math.min(4, Math.max(1, hm[1].length));
+        out.push(`<h${lvl}>${formatInlineMd(hm[2])}</h${lvl}>`);
+        continue;
+      }
+      const bq = trimmed.match(/^>\s?(.*)$/);
+      if (bq) {
+        closeList();
+        out.push(`<blockquote>${formatInlineMd(bq[1])}</blockquote>`);
+        continue;
+      }
+      const ul = trimmed.match(/^[-*•]\s+(.+)$/);
+      if (ul) {
+        if (listTag === 'ol') closeList();
+        if (!listTag) { out.push('<ul>'); listTag = 'ul'; }
+        out.push(`<li>${formatInlineMd(ul[1])}</li>`);
+        continue;
+      }
+      const ol = trimmed.match(/^\d+[.)]\s+(.+)$/);
+      if (ol) {
+        if (listTag === 'ul') closeList();
+        if (!listTag) { out.push('<ol>'); listTag = 'ol'; }
+        out.push(`<li>${formatInlineMd(ol[1])}</li>`);
+        continue;
+      }
+      closeList();
+      out.push(`<p>${formatInlineMd(trimmed)}</p>`);
+    }
+    if (inCode && codeBuf.length) {
+      out.push(`<pre><code>${esc(codeBuf.join('\n'))}</code></pre>`);
+    }
+    closeList();
+    return out.join('');
+  }
+
   function markdownToNoteHtml({ tldr, sections = [], keyTakeaways = [], tags = [], sourceUrl = '', answer = '' }) {
     const parts = [];
     const pushSpacer = () => {
@@ -507,7 +585,7 @@
         </div>
         ${res.notice ? `<div class="zai-notice">${esc(res.notice)}</div>` : ''}
         ${res.tldr ? `<div class="zai-tldr"><strong>Overview</strong><p>${formatInlineMd(res.tldr)}</p></div>` : ''}
-        ${res.answer && (!res.sections || !res.sections.length) ? `<div class="zai-answer-body">${formatInlineMd(res.answer).replace(/\n/g, '<br>')}</div>` : ''}
+        ${res.answer && (!res.sections || !res.sections.length) ? `<div class="zai-answer-body zai-md-body">${renderMarkdownBlocks(res.answer)}</div>` : ''}
         ${(res.sections || []).map(sec => `
           <div class="zai-section">
             <h5>${esc(sec.heading || 'Details')}</h5>

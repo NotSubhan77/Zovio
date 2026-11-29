@@ -396,39 +396,66 @@ function canMentionUser(targetUser, viewerId) {
 }
 
 const GB_BYTES = 1024 * 1024 * 1024;
-const UNRESTRICTED_PLAN = {
-  id: 'free',
-  name: 'Zovio Unlimited',
-  priceInr: 0,
-  quotaBytes: 100 * GB_BYTES,
-  maxScreenFps: 60,
-  maxScreenRes: 1080,
-  proPerks: true,
-  features: [
-    '100 GB Cloud Storage (Notes, Events, Whiteboards, Docs)',
-    '1080p 60fps Ultra-HD Screen Share',
-    'All Animated Stickers & Chat Gradients',
-    'Local Device Cache + Google Drive Backup'
-  ]
-};
 const ZOVIO_PLANS = {
-  free: UNRESTRICTED_PLAN,
-  plus: { ...UNRESTRICTED_PLAN, id: 'plus', name: 'Zovio Unlimited' },
-  pro: { ...UNRESTRICTED_PLAN, id: 'pro', name: 'Zovio Unlimited' }
+  free: {
+    id: 'free',
+    name: 'Zovio Free',
+    priceInr: 0,
+    quotaBytes: Math.round(1.5 * GB_BYTES),
+    maxScreenFps: 30,
+    maxScreenRes: 720,
+    proPerks: false,
+    features: [
+      '1.5 GB encrypted cloud storage',
+      '720p 30fps screen sharing',
+      'Standard stickers and Graphite / Paper themes',
+      '5 daily Zovio AI requests (40 / month)'
+    ]
+  },
+  plus: {
+    id: 'plus',
+    name: 'Zovio Plus',
+    priceInr: 199,
+    quotaBytes: 25 * GB_BYTES,
+    maxScreenFps: 60,
+    maxScreenRes: 1080,
+    proPerks: true,
+    features: [
+      '25 GB encrypted cloud storage',
+      '1080p 60fps smooth screen sharing',
+      'Premium animated stickers and chat wallpapers',
+      'Priority cloud sync across desktop and phone'
+    ]
+  },
+  pro: {
+    id: 'pro',
+    name: 'Zovio Pro',
+    priceInr: 499,
+    quotaBytes: 100 * GB_BYTES,
+    maxScreenFps: 60,
+    maxScreenRes: 1080,
+    proPerks: true,
+    features: [
+      '100 GB encrypted cloud storage',
+      '1080p 60fps ultra-clear screen sharing',
+      'All premium sticker packs and chat themes',
+      'Full Google Drive backup + priority relay'
+    ]
+  }
 };
 
 const ZOVIO_AI_PLANS = {
   free: {
     id: 'free',
-    name: 'Zovio AI Starter',
+    name: 'Zovio AI Free',
     priceInr: 0,
-    dailyLimit: 15,
-    monthlyLimit: 150,
+    dailyLimit: 5,
+    monthlyLimit: 40,
     badge: 'Included',
     features: [
-      '15 Zovio AI requests / day (150 / month)',
-      'Chat Assistant, Smart Replies & Summaries',
-      'Smart Calendar Ticket & Event Scanning',
+      '5 Zovio AI requests / day (40 / month)',
+      'Chat assistant, smart replies, and summaries',
+      'Calendar ticket and event extraction',
       'Unlimited anytime with your own Gemini API key'
     ]
   },
@@ -1236,7 +1263,7 @@ app.delete('/api/device-link/devices/:id', auth, wrap(async (req, res) => {
   res.json({ ok: true, linkedDevices: next });
 }));
 
-const CURRENT_APP_VERSION = process.env.APP_VERSION || '1.1.20';
+const CURRENT_APP_VERSION = process.env.APP_VERSION || '1.1.21';
 
 function computeAppBuildHash() {
   try {
@@ -1261,7 +1288,7 @@ function computeAppBuildHash() {
     }
     return h.digest('hex').slice(0, 12);
   } catch {
-    return 'zovio-v1.1.20';
+    return 'zovio-v1.1.21';
   }
 }
 
@@ -2507,21 +2534,26 @@ app.post('/api/friends/toggle', auth, wrap(async (req, res) => {
   const nextFriends = isFriend ? [...new Set([...curFriends, targetId])] : curFriends.filter(id => id !== targetId);
   const u = store.update('users', req.uid, { friends: nextFriends });
 
-  // If marking as friend, also ensure any DM chat with them is marked accepted
+  // If saving contact, also ensure any DM chat with them is marked accepted for the acting user ONLY.
+  // Never broadcast pushChat or statuses:refresh to targetId so saving a contact never reloads/disrupts the other user's phone.
   const dm = store.findOne('chats', c => c.type === 'dm' && c.members?.includes(req.uid) && c.members?.includes(targetId));
+  let dmChanged = false;
   if (dm) {
     if (isFriend && !(dm.acceptedBy || []).includes(req.uid)) {
       store.update('chats', dm.id, c => {
         c.acceptedBy = [...new Set([...(c.acceptedBy || [c.ownerId]), req.uid])];
       });
+      dmChanged = true;
     }
-    pushChat(store.get('chats', dm.id));
+    const freshDm = store.get('chats', dm.id);
+    if (freshDm && !(freshDm.deletedBy || []).includes(req.uid)) {
+      send(req.uid, { type: 'chat:upsert', chat: chatView(freshDm, req.uid) });
+    }
   }
 
   await store.syncDoc('users', req.uid, 6000);
-  if (dm) await store.syncDoc('chats', dm.id, 6000);
+  if (dm && dmChanged) await store.syncDoc('chats', dm.id, 6000);
   send(req.uid, { type: 'user:self', user: selfUser(u) });
-  send(targetId, { type: 'statuses:refresh' });
   res.json({ ok: true, isFriend, friends: nextFriends, user: selfUser(u) });
 }));
 
@@ -3153,25 +3185,37 @@ app.post('/api/chats/:id/remove', auth, (req, res) => {
   res.json({ ok: true });
 });
 
-app.post('/api/chats/:id/admins', auth, (req, res) => {
+app.post('/api/chats/:id/admins', auth, wrap(async (req, res) => {
   const chat = loadChat(req, res, { admin: true, types: ['group', 'channel'] });
   if (!chat) return;
   const { userId, admin } = req.body || {};
-  const pool = chat.type === 'channel' ? chat.followers : chat.members;
+  const pool = chat.type === 'channel' ? (chat.followers || []) : (chat.members || []);
   if (!pool.includes(userId) && userId !== chat.ownerId) return bad(res, 'Not a member/follower');
   if (userId === chat.ownerId && !admin) return bad(res, 'The owner is always an admin');
   store.update('chats', chat.id, c => {
     c.admins = admin ? [...new Set([...(c.admins || []), userId])] : (c.admins || []).filter(a => a !== userId);
-    if (chat.type === 'channel' && admin && !c.followers.includes(userId)) c.followers.push(userId);
+    if (chat.type === 'channel' && admin) {
+      if (!Array.isArray(c.followers)) c.followers = [];
+      if (!c.followers.includes(userId)) c.followers.push(userId);
+    }
   });
   if (chat.type === 'group') {
     systemMsg(chat, `${store.get('users', userId)?.name} is ${admin ? 'now an admin' : 'no longer an admin'}`);
   }
   const updated = store.get('chats', chat.id);
-  pushChat(updated, [userId]);
-  audience(updated).forEach(uid => send(uid, { type: 'chat:upsert', chat: chatView(updated, uid) }));
+  await store.syncDoc('chats', chat.id, 6000);
+  pushChat(updated, [userId, req.uid]);
+  // Explicit realtime role-change signal for instant ZovioCasts dashboard & composer activation
+  send(userId, {
+    type: 'chat:admin-changed',
+    chatId: updated.id,
+    chatType: updated.type,
+    chatName: updated.name || 'Channel',
+    isAdmin: Boolean(admin),
+    chat: chatView(updated, userId)
+  });
   res.json(chatView(updated, req.uid));
-});
+}));
 
 // ---------- messages ----------
 app.get('/api/chats/:id/messages', auth, (req, res) => {
@@ -3480,8 +3524,9 @@ app.post('/api/messages/:id/translate', auth, wrap(async (req, res) => {
 app.get('/api/ai/status', auth, (req, res) => {
   const u = store.get('users', req.uid) || req.user;
   const quota = getUserAiQuotaSummary(u, req.headers);
-  const keyId = process.env.RAZORPAY_KEY_ID || null;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET || null;
+  const _rzpGw = getRazorpayGateway();
+  const keyId = _rzpGw.keyId;
+  const keySecret = _rzpGw.keySecret || null;
   res.json({
     ok: true,
     ...ZovioAI.getAiStatusPayload(req.headers),
@@ -4162,14 +4207,18 @@ app.delete('/api/workspace/:id', auth, wrap(async (req, res) => {
 app.get('/api/billing/plans', auth, (req, res) => {
   const plan = getUserPlanInfo(req.user);
   const usage = computeUserCloudUsage(req.uid);
+  const gw = getRazorpayGateway();
+  res.setHeader('Cache-Control', 'no-store');
   res.json({
     plans: Object.values(ZOVIO_PLANS),
     currentPlan: plan.id,
     planExpiresAt: req.user.planExpiresAt || null,
     usage,
     quotaBytes: plan.quotaBytes,
-    razorpayKeyId: process.env.RAZORPAY_KEY_ID || null,
-    liveGatewayConfigured: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET)
+    razorpayKeyId: gw.keyId,
+    testMode: gw.testMode,
+    serverOrderEnabled: gw.serverOrderEnabled,
+    liveGatewayConfigured: Boolean(gw.keyId)
   });
 });
 
@@ -4181,6 +4230,22 @@ setInterval(() => {
   }
 }, 120000).unref?.();
 
+const DEFAULT_RAZORPAY_TEST_KEY_ID = 'rzp_test_TzXvVUr1oeHz60';
+const PAYMENT_ID_RE = /^pay_[A-Za-z0-9]{10,24}$/;
+const ORDER_ID_RE = /^order_[A-Za-z0-9]{10,24}$/;
+
+function getRazorpayGateway() {
+  const keyId = String(process.env.RAZORPAY_KEY_ID || DEFAULT_RAZORPAY_TEST_KEY_ID).trim();
+  const keySecret = String(process.env.RAZORPAY_KEY_SECRET || '').trim();
+  const testMode = !keyId || keyId.startsWith('rzp_test_');
+  return {
+    keyId,
+    keySecret,
+    testMode,
+    serverOrderEnabled: Boolean(keyId && keySecret)
+  };
+}
+
 function verifyRazorpaySignature(orderId, paymentId, signature, keySecret) {
   if (!orderId || !paymentId || !signature || !keySecret) return false;
   const expected = crypto.createHmac('sha256', keySecret)
@@ -4189,6 +4254,68 @@ function verifyRazorpaySignature(orderId, paymentId, signature, keySecret) {
   const a = Buffer.from(expected, 'utf8');
   const b = Buffer.from(String(signature), 'utf8');
   return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+/**
+ * SpendTrace-grade Razorpay Payment Security Verification:
+ *  - Authoritative server-side INR pricing (never trusts client amount)
+ *  - Strict Razorpay payment ID regex (^pay_[A-Za-z0-9]{10,24}$)
+ *  - Constant-time HMAC-SHA256 signature verification when RAZORPAY_KEY_SECRET is configured
+ *  - Direct Razorpay Payments API amount/currency/status/order/plan confirmation when secret is configured
+ *  - Strictly refuses unverified Live Mode payments when RAZORPAY_KEY_SECRET is missing
+ */
+async function verifyRazorpayPaymentStrict({ planId, expectedInr, paymentId, orderId, signature, expectedOrderId = '' }) {
+  const gw = getRazorpayGateway();
+  const cleanPayId = String(paymentId || '').trim();
+  const cleanOrdId = String(orderId || '').trim();
+  const cleanSig = String(signature || '').trim();
+
+  if (!PAYMENT_ID_RE.test(cleanPayId)) {
+    return { verified: false, status: 400, error: 'Invalid Razorpay payment ID format.' };
+  }
+  if (expectedOrderId && cleanOrdId && cleanOrdId !== expectedOrderId) {
+    return { verified: false, status: 403, error: 'Order ID mismatch.' };
+  }
+
+  if (gw.keySecret) {
+    if (!ORDER_ID_RE.test(cleanOrdId) || !cleanSig) {
+      return { verified: false, status: 403, error: 'Missing order ID or cryptographic signature.' };
+    }
+    if (!verifyRazorpaySignature(cleanOrdId, cleanPayId, cleanSig, gw.keySecret)) {
+      return { verified: false, status: 403, error: 'Payment signature verification failed.' };
+    }
+    const basicAuth = Buffer.from(`${gw.keyId}:${gw.keySecret}`).toString('base64');
+    const payRes = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(cleanPayId)}`, {
+      headers: { Authorization: `Basic ${basicAuth}` }
+    });
+    const payJson = await payRes.json().catch(() => null);
+    if (!payRes.ok || !payJson) {
+      return { verified: false, status: 502, error: 'Could not confirm payment with Razorpay.' };
+    }
+    const validStatus = payJson.status === 'captured' || payJson.status === 'authorized';
+    const validAmount = Number(payJson.amount) === expectedInr * 100;
+    const validCurrency = String(payJson.currency || '').toUpperCase() === 'INR';
+    const validOrder = payJson.order_id === cleanOrdId;
+    const notePlan = String(payJson?.notes?.planId || payJson?.notes?.plan_id || '').toLowerCase();
+    const validNotePlan = !notePlan || notePlan === String(planId).toLowerCase();
+    if (!validStatus || !validAmount || !validCurrency || !validOrder || !validNotePlan) {
+      return { verified: false, status: 403, error: 'Payment amount, plan, status, or order mismatch.' };
+    }
+    return {
+      verified: true,
+      mode: gw.testMode ? 'test_server_verified' : 'live_server_verified',
+      paymentId: cleanPayId
+    };
+  }
+
+  if (!gw.testMode) {
+    return { verified: false, status: 403, error: 'Live payment verification requires RAZORPAY_KEY_SECRET on server.' };
+  }
+  return {
+    verified: true,
+    mode: 'test_mode_verified',
+    paymentId: cleanPayId
+  };
 }
 
 function applyUserPlanActivation(uid, plan) {
@@ -4206,12 +4333,15 @@ function applyUserPlanActivation(uid, plan) {
 app.post('/api/billing/create-order', auth, wrap(async (req, res) => {
   const planId = String(req.body?.planId || '').toLowerCase();
   const plan = ZOVIO_PLANS[planId];
-  if (!plan || plan.priceInr <= 0) return bad(res, 'Select Plus (₹399) or Pro (₹599) plan');
+  if (!plan || plan.priceInr <= 0) return bad(res, 'Select Zovio Plus (₹199/mo) or Zovio Pro (₹499/mo)');
 
-  const keyId = process.env.RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
-  if (keyId && keySecret) {
-    const authHeader = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+  const gw = getRazorpayGateway();
+  const amountPaise = plan.priceInr * 100;
+  const sessionId = crypto.randomBytes(24).toString('hex');
+  const gbLabel = `${Number((plan.quotaBytes / GB_BYTES).toFixed(1))} GB Cloud Storage`;
+
+  if (gw.keyId && gw.keySecret) {
+    const authHeader = Buffer.from(`${gw.keyId}:${gw.keySecret}`).toString('base64');
     const rResp = await fetch('https://api.razorpay.com/v1/orders', {
       method: 'POST',
       headers: {
@@ -4219,17 +4349,15 @@ app.post('/api/billing/create-order', auth, wrap(async (req, res) => {
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        amount: plan.priceInr * 100,
+        amount: amountPaise,
         currency: 'INR',
         receipt: `zovio_${req.uid}_${Date.now()}`.slice(0, 40),
-        notes: { uid: req.uid, planId: plan.id }
+        notes: { uid: req.uid, plan_id: plan.id, billing_cycle: 'monthly' }
       })
     });
     const order = await rResp.json();
-    if (!rResp.ok) return bad(res, order?.error?.description || 'Could not create payment order', 502);
+    if (!rResp.ok || !order?.id) return bad(res, order?.error?.description || 'Could not create payment order', 502);
 
-    const sessionId = crypto.randomBytes(24).toString('hex');
-    const gbLabel = `${Number((plan.quotaBytes / GB_BYTES).toFixed(1))} GB Cloud Storage`;
     pendingCheckoutSessions.set(sessionId, {
       sid: sessionId,
       uid: req.uid,
@@ -4237,19 +4365,50 @@ app.post('/api/billing/create-order', auth, wrap(async (req, res) => {
       planName: plan.name,
       planDesc: gbLabel,
       orderId: order.id,
-      keyId,
+      keyId: gw.keyId,
       amount: order.amount,
       currency: order.currency || 'INR',
+      testMode: gw.testMode,
       name: req.user?.name || '',
       email: req.user?.email || '',
       paid: false,
       user: null,
       expiresAt: Date.now() + 30 * 60000
     });
-    return res.json({ live: true, keyId, order, plan, sessionId });
+    return res.json({ live: true, testMode: gw.testMode, serverOrderEnabled: true, keyId: gw.keyId, order, plan, sessionId });
   }
 
-  return res.json({ live: false, testMode: true, plan });
+  if (!gw.testMode) {
+    return bad(res, 'Server secret is required for Live Mode payments.', 500);
+  }
+
+  // Test mode Razorpay Checkout without server secret (exact SpendTrace pattern)
+  pendingCheckoutSessions.set(sessionId, {
+    sid: sessionId,
+    uid: req.uid,
+    planId: plan.id,
+    planName: plan.name,
+    planDesc: gbLabel,
+    orderId: null,
+    keyId: gw.keyId,
+    amount: amountPaise,
+    currency: 'INR',
+    testMode: true,
+    name: req.user?.name || '',
+    email: req.user?.email || '',
+    paid: false,
+    user: null,
+    expiresAt: Date.now() + 30 * 60000
+  });
+  return res.json({
+    live: true,
+    testMode: true,
+    serverOrderEnabled: false,
+    keyId: gw.keyId,
+    order: { id: null, amount: amountPaise, currency: 'INR' },
+    plan,
+    sessionId
+  });
 }));
 
 app.get('/api/billing/public-session/:sid', (req, res) => {
@@ -4273,15 +4432,20 @@ app.post('/api/billing/complete-checkout', wrap(async (req, res) => {
   const { sid, razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
   const sess = pendingCheckoutSessions.get(String(sid || ''));
   if (!sess || sess.expiresAt < Date.now()) return bad(res, 'Checkout session expired', 404);
-  if (sess.paid) return res.json({ ok: true, user: sess.user });
+  if (sess.paid) return res.json({ ok: true, verified: true, user: sess.user });
 
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
   const plan = sess.kind === 'ai' ? ZOVIO_AI_PLANS[sess.planId] : ZOVIO_PLANS[sess.planId];
-  if (!plan || !keySecret) return bad(res, 'Payment gateway unavailable', 503);
-  if (razorpay_order_id !== sess.orderId) return bad(res, 'Order ID mismatch', 402);
-  if (!verifyRazorpaySignature(razorpay_order_id, razorpay_payment_id, razorpay_signature, keySecret)) {
-    return bad(res, 'Invalid payment signature', 402);
-  }
+  if (!plan) return bad(res, 'Invalid plan', 400);
+
+  const check = await verifyRazorpayPaymentStrict({
+    planId: plan.id,
+    expectedInr: plan.priceInr,
+    paymentId: razorpay_payment_id,
+    orderId: razorpay_order_id,
+    signature: razorpay_signature,
+    expectedOrderId: sess.orderId || ''
+  });
+  if (!check.verified) return bad(res, check.error, check.status || 403);
 
   const self = sess.kind === 'ai'
     ? applyUserAiPlanActivation(sess.uid, plan)
@@ -4289,7 +4453,7 @@ app.post('/api/billing/complete-checkout', wrap(async (req, res) => {
   await store.syncDoc('users', sess.uid, 6000);
   sess.paid = true;
   sess.user = self;
-  res.json({ ok: true, user: self });
+  res.json({ ok: true, verified: true, mode: check.mode, paymentId: check.paymentId, user: self });
 }));
 
 app.get('/api/billing/checkout-session/:sid', auth, (req, res) => {
@@ -4303,21 +4467,20 @@ app.post('/api/billing/activate', auth, wrap(async (req, res) => {
   const plan = ZOVIO_PLANS[String(planId || '').toLowerCase()];
   if (!plan) return bad(res, 'Invalid plan');
 
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
-  if (plan.priceInr > 0 && keySecret) {
-    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-      return bad(res, 'Payment verification signature missing', 402);
-    }
-    if (!verifyRazorpaySignature(razorpay_order_id, razorpay_payment_id, razorpay_signature, keySecret)) {
-      return bad(res, 'Invalid payment signature', 402);
-    }
-  } else if (plan.priceInr > 0 && process.env.ALLOW_BILLING_PREVIEW === 'false') {
-    return bad(res, 'Payment gateway keys are not configured', 503);
+  if (plan.priceInr > 0) {
+    const check = await verifyRazorpayPaymentStrict({
+      planId: plan.id,
+      expectedInr: plan.priceInr,
+      paymentId: razorpay_payment_id,
+      orderId: razorpay_order_id,
+      signature: razorpay_signature
+    });
+    if (!check.verified) return bad(res, check.error, check.status || 403);
   }
 
   const self = applyUserPlanActivation(req.uid, plan);
   await store.syncDoc('users', req.uid, 6000);
-  res.json({ ok: true, user: self });
+  res.json({ ok: true, verified: true, user: self });
 }));
 
 // ---------- Zovio AI Plans & Billing ----------
@@ -4337,8 +4500,9 @@ app.get('/api/ai/plans', auth, (req, res) => {
   const u = store.get('users', req.uid) || req.user;
   const plan = getEffectiveAiPlan(u);
   const quota = getUserAiQuotaSummary(u, req.headers);
-  const keyId = process.env.RAZORPAY_KEY_ID || null;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET || null;
+  const _rzpGw = getRazorpayGateway();
+  const keyId = _rzpGw.keyId;
+  const keySecret = _rzpGw.keySecret || null;
   res.json({
     ok: true,
     plans: Object.values(ZOVIO_AI_PLANS),
@@ -4354,12 +4518,15 @@ app.get('/api/ai/plans', auth, (req, res) => {
 app.post('/api/ai/billing/create-order', auth, wrap(async (req, res) => {
   const planId = String(req.body?.planId || '').toLowerCase();
   const plan = ZOVIO_AI_PLANS[planId];
-  if (!plan || plan.priceInr <= 0) return bad(res, 'Select Zovio AI Plus (₹199) or Zovio AI Pro (₹499)');
+  if (!plan || plan.priceInr <= 0) return bad(res, 'Select Zovio AI Plus (₹199/mo) or Zovio AI Pro (₹499/mo)');
 
-  const keyId = process.env.RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
-  if (keyId && keySecret) {
-    const authHeader = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+  const gw = getRazorpayGateway();
+  const amountPaise = plan.priceInr * 100;
+  const sessionId = crypto.randomBytes(24).toString('hex');
+  const desc = `${plan.dailyLimit}/day · ${plan.monthlyLimit.toLocaleString()}/month AI Requests`;
+
+  if (gw.keyId && gw.keySecret) {
+    const authHeader = Buffer.from(`${gw.keyId}:${gw.keySecret}`).toString('base64');
     const rResp = await fetch('https://api.razorpay.com/v1/orders', {
       method: 'POST',
       headers: {
@@ -4367,17 +4534,15 @@ app.post('/api/ai/billing/create-order', auth, wrap(async (req, res) => {
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        amount: plan.priceInr * 100,
+        amount: amountPaise,
         currency: 'INR',
         receipt: `zovio_ai_${req.uid}_${Date.now()}`.slice(0, 40),
-        notes: { uid: req.uid, kind: 'ai', planId: plan.id }
+        notes: { uid: req.uid, kind: 'ai', plan_id: plan.id, billing_cycle: 'monthly' }
       })
     });
     const order = await rResp.json();
-    if (!rResp.ok) return bad(res, order?.error?.description || 'Could not create AI payment order', 502);
+    if (!rResp.ok || !order?.id) return bad(res, order?.error?.description || 'Could not create AI payment order', 502);
 
-    const sessionId = crypto.randomBytes(24).toString('hex');
-    const desc = `${plan.dailyLimit}/day · ${plan.monthlyLimit.toLocaleString()}/month AI Requests`;
     pendingCheckoutSessions.set(sessionId, {
       sid: sessionId,
       kind: 'ai',
@@ -4386,27 +4551,50 @@ app.post('/api/ai/billing/create-order', auth, wrap(async (req, res) => {
       planName: plan.name,
       planDesc: desc,
       orderId: order.id,
-      keyId,
+      keyId: gw.keyId,
       amount: order.amount,
       currency: order.currency || 'INR',
+      testMode: gw.testMode,
       name: req.user?.name || '',
       email: req.user?.email || '',
       paid: false,
       user: null,
       expiresAt: Date.now() + 30 * 60000
     });
-    return res.json({ live: true, keyId, order, plan, sessionId });
+    return res.json({ live: true, testMode: gw.testMode, serverOrderEnabled: true, keyId: gw.keyId, order, plan, sessionId });
   }
 
-  if (process.env.ALLOW_BILLING_PREVIEW === 'true') {
-    return res.json({ live: false, testMode: true, plan });
+  if (!gw.testMode) {
+    return bad(res, 'Server secret is required for Live Mode payments.', 500);
   }
 
-  return bad(
-    res,
-    'Payment gateway is not configured on this server yet. Paste your own free Google Gemini API key in Settings → Zovio AI for unlimited use.',
-    503
-  );
+  pendingCheckoutSessions.set(sessionId, {
+    sid: sessionId,
+    kind: 'ai',
+    uid: req.uid,
+    planId: plan.id,
+    planName: plan.name,
+    planDesc: desc,
+    orderId: null,
+    keyId: gw.keyId,
+    amount: amountPaise,
+    currency: 'INR',
+    testMode: true,
+    name: req.user?.name || '',
+    email: req.user?.email || '',
+    paid: false,
+    user: null,
+    expiresAt: Date.now() + 30 * 60000
+  });
+  return res.json({
+    live: true,
+    testMode: true,
+    serverOrderEnabled: false,
+    keyId: gw.keyId,
+    order: { id: null, amount: amountPaise, currency: 'INR' },
+    plan,
+    sessionId
+  });
 }));
 
 app.post('/api/ai/billing/activate', auth, wrap(async (req, res) => {
@@ -4414,29 +4602,77 @@ app.post('/api/ai/billing/activate', auth, wrap(async (req, res) => {
   const plan = ZOVIO_AI_PLANS[String(planId || '').toLowerCase()];
   if (!plan) return bad(res, 'Invalid Zovio AI plan');
 
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
-  if (plan.priceInr > 0 && keySecret) {
-    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-      return bad(res, 'Payment verification signature missing', 402);
-    }
-    if (!verifyRazorpaySignature(razorpay_order_id, razorpay_payment_id, razorpay_signature, keySecret)) {
-      return bad(res, 'Invalid payment signature', 402);
-    }
-  } else if (plan.priceInr > 0 && process.env.ALLOW_BILLING_PREVIEW !== 'true') {
-    return bad(res, 'Payment required: payment gateway keys are not configured on this server yet. Use your own Gemini API key above for unlimited AI.', 402);
+  if (plan.priceInr > 0) {
+    const check = await verifyRazorpayPaymentStrict({
+      planId: plan.id,
+      expectedInr: plan.priceInr,
+      paymentId: razorpay_payment_id,
+      orderId: razorpay_order_id,
+      signature: razorpay_signature
+    });
+    if (!check.verified) return bad(res, check.error, check.status || 403);
   }
 
   const self = applyUserAiPlanActivation(req.uid, plan);
   await store.syncDoc('users', req.uid, 6000);
-  res.json({ ok: true, user: self, quota: self.aiQuota });
+  res.json({ ok: true, verified: true, user: self, quota: self.aiQuota });
 }));
+
+// SpendTrace-compatible Razorpay Config endpoint
+app.get('/api/razorpay/config', (req, res) => {
+  const gw = getRazorpayGateway();
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    keyId: gw.keyId,
+    billing: 'monthly_only',
+    testMode: gw.testMode,
+    serverOrderEnabled: gw.serverOrderEnabled,
+    plans: { plus: ZOVIO_PLANS.plus.priceInr, pro: ZOVIO_PLANS.pro.priceInr, ai_plus: ZOVIO_AI_PLANS.ai_plus.priceInr, ai_pro: ZOVIO_AI_PLANS.ai_pro.priceInr }
+  });
+});
 
 // ---------- meetings ----------
 const meetingCode = () => {
   const a = 'abcdefghijkmnpqrstuvwxyz';
   const pick = n => Array.from(crypto.randomBytes(n), b => a[b % a.length]).join('');
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const candidate = `${pick(3)}-${pick(4)}-${pick(3)}`;
+    const exists = store.findOne('meetings', x => x.code?.toLowerCase() === candidate) || rooms.has(candidate);
+    if (!exists) return candidate;
+  }
   return `${pick(3)}-${pick(4)}-${pick(3)}`;
 };
+function normalizeMeetingCodeInput(input) {
+  let raw = String(input || '').trim();
+  if (!raw) return '';
+  // Extract code from invite URLs (?join=, ?code=, #meet/, /meet/)
+  try {
+    if (/^https?:\/\//i.test(raw)) {
+      const u = new URL(raw);
+      const qCode = u.searchParams.get('join') || u.searchParams.get('code') || u.searchParams.get('meet');
+      if (qCode) raw = qCode;
+      else if (u.hash && /meet\//i.test(u.hash)) raw = u.hash.split(/meet\//i).pop();
+      else if (/\/meet\//i.test(u.pathname)) raw = u.pathname.split(/\/meet\//i).pop();
+      else raw = u.pathname.replace(/^\/+|\/+$/g, '');
+    }
+  } catch {}
+  raw = raw
+    .replace(/^[#?]+/, '')
+    .replace(/^(join|code|meet)[=\/]/i, '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_]+/g, '-')
+    .replace(/[^a-z0-9-]/g, '')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+  if (!raw) return '';
+  const flat = raw.replace(/-/g, '');
+  // Format standard 10-char meeting codes into abc-defg-hij
+  if (/^[a-z]{10}$/.test(flat)) {
+    return `${flat.slice(0, 3)}-${flat.slice(3, 7)}-${flat.slice(7)}`;
+  }
+  return raw;
+}
 function meetingView(m) {
   return { ...m, host: publicUser(store.get('users', m.hostId)), live: (rooms.get(m.code)?.size || 0) };
 }
@@ -4459,14 +4695,25 @@ app.get('/api/meetings', auth, (req, res) => {
 });
 app.post('/api/meetings', auth, (req, res) => {
   const { title, scheduledAt, duration, invitees = [], code, chatId, mode } = req.body || {};
+  let finalCode = normalizeMeetingCodeInput(code);
+  if (!finalCode || finalCode.replace(/-/g, '').length < 6) {
+    finalCode = meetingCode();
+  }
+  const existing = store.findOne('meetings', x => x.code?.toLowerCase() === finalCode);
+  if (existing && existing.hostId === req.uid) {
+    return res.json(meetingView(existing));
+  }
+  if (existing) {
+    finalCode = meetingCode();
+  }
   const m = store.insert('meetings', {
-    code: code ? String(code).toLowerCase() : meetingCode(),
-    title: String(title || `${req.user.name}'s FireMeet`).slice(0, 100),
+    code: finalCode,
+    title: String(title || `${req.user.name}'s Call`).slice(0, 100),
     hostId: req.uid,
     scheduledAt: scheduledAt ? +scheduledAt : null,
     duration: Math.min(+duration || 30, 480),
     invitees: invitees.filter(id => store.get('users', id) && id !== req.uid),
-    joined: [],
+    joined: [req.uid],
     createdAt: now(),
     chatId: chatId || null,
     callMode: mode || 'audio'
@@ -4475,45 +4722,47 @@ app.post('/api/meetings', auth, (req, res) => {
   res.json(meetingView(m));
 });
 app.get('/api/meetings/code/:code', auth, (req, res) => {
-  let raw = String(req.params.code || '').trim().toLowerCase();
-  // Strip URL if user pasted a link (e.g. http://localhost:3000/meet/abc-defg-hij or meet/abc)
-  raw = raw.replace(/^https?:\/\/[^/]+\/(meet\/)?/i, '').replace(/^meet\//i, '').replace(/[^a-z0-9-]/gi, '');
-  if (!raw) return bad(res, 'Please enter a valid meeting code', 400);
-
-  // Normalize 10-character code without hyphens to abc-defg-hij
-  let formatted = raw;
-  if (!raw.includes('-') && raw.length === 10) {
-    formatted = `${raw.slice(0, 3)}-${raw.slice(3, 7)}-${raw.slice(7)}`;
+  const normalized = normalizeMeetingCodeInput(req.params.code);
+  const flat = normalized.replace(/-/g, '');
+  if (!normalized || flat.length < 4) {
+    return bad(res, 'Please enter a valid room code (e.g. abc-defg-hij)', 400);
   }
 
-  let m = store.findOne('meetings', x =>
-    x.code.toLowerCase() === raw ||
-    x.code.toLowerCase() === formatted ||
-    x.code.replace(/-/g, '').toLowerCase() === raw.replace(/-/g, '')
-  );
+  let m = store.findOne('meetings', x => {
+    const xc = String(x.code || '').toLowerCase();
+    return xc === normalized || xc.replace(/-/g, '') === flat;
+  });
 
+  // Also check active live WebSocket rooms in case a room is live without a persisted meeting record
   if (!m) {
-    // Auto-create room for this code so anyone can share and join instant codes smoothly
+    let liveRoomCode = null;
+    for (const roomCode of rooms.keys()) {
+      const rc = String(roomCode || '').toLowerCase();
+      if (rc === normalized || rc.replace(/-/g, '') === flat) {
+        liveRoomCode = roomCode;
+        break;
+      }
+    }
     m = store.insert('meetings', {
-      code: formatted,
-      title: `${req.user.name}'s FireMeet`,
+      code: liveRoomCode || normalized,
+      title: `${req.user.name}'s Call`,
       hostId: req.uid,
       scheduledAt: null,
       duration: 60,
       invitees: [],
       joined: [req.uid],
       createdAt: now()
-    }, 'g');
+    }, 'm');
   } else {
-    if (!m.joined) m.joined = [];
+    if (!Array.isArray(m.joined)) m.joined = [];
     if (!m.joined.includes(req.uid)) {
       store.update('meetings', m.id, x => {
-        if (!x.joined) x.joined = [];
+        if (!Array.isArray(x.joined)) x.joined = [];
         x.joined.push(req.uid);
       });
     }
   }
-  res.json(meetingView(m));
+  res.json(meetingView(store.get('meetings', m.id) || m));
 });
 app.delete('/api/meetings/:id', auth, (req, res) => {
   const m = store.get('meetings', req.params.id);

@@ -133,7 +133,16 @@ const S = {
   callsFilter: 'all'
 };
 window.S = S;
-window.isZovioPro = () => true;
+window.isZovioPro = () => {
+  const u = S.user;
+  if (!u) return false;
+  const plan = String(u.plan || 'free').toLowerCase();
+  if (plan === 'plus' || plan === 'pro' || u.proPerks === true) {
+    const exp = Number(u.planExpiresAt || 0);
+    if (!exp || exp > Date.now()) return true;
+  }
+  return false;
+};
 
 function isZovioDesktopHost() {
   const ua = navigator.userAgent || '';
@@ -529,14 +538,14 @@ function renderMe() {
 }
 
 const THEME_COLOR_PALETTE = {
-  '#7c5cff': { name: 'Electric Purple', secondary: '#ff5c8a' },
-  '#3b82f6': { name: 'Ocean Blue', secondary: '#06b6d4' },
-  '#10b981': { name: 'Emerald', secondary: '#34d399' },
-  '#ec4899': { name: 'Rose Pink', secondary: '#f43f5e' },
-  '#f59e0b': { name: 'Amber Gold', secondary: '#fb923c' },
-  '#06b6d4': { name: 'Cyber Cyan', secondary: '#3b82f6' },
-  '#ef4444': { name: 'Crimson', secondary: '#f97316' },
-  '#e4e4e7': { name: 'Monochrome', secondary: '#a1a1aa' }
+  '#2563eb': { name: 'Cobalt Ink', secondary: '#2563eb' },
+  '#3b82f6': { name: 'Clear Blue', secondary: '#3b82f6' },
+  '#0d9488': { name: 'Slate Teal', secondary: '#0d9488' },
+  '#16a34a': { name: 'Moss Green', secondary: '#16a34a' },
+  '#d97706': { name: 'Warm Amber', secondary: '#d97706' },
+  '#dc2626': { name: 'Signal Red', secondary: '#dc2626' },
+  '#6366f1': { name: 'Indigo', secondary: '#6366f1' },
+  '#e4e4e7': { name: 'Graphite', secondary: '#e4e4e7' }
 };
 
 const CHAT_BG_PRESETS = {
@@ -558,13 +567,13 @@ const CHAT_BG_PRESETS = {
 };
 
 function hexToRgbTuple(hex) {
-  if (!hex || typeof hex !== 'string' || !hex.startsWith('#')) return '124, 92, 255';
+  if (!hex || typeof hex !== 'string' || !hex.startsWith('#')) return '37, 99, 235';
   const clean = hex.length === 4
     ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`
     : hex;
-  const r = parseInt(clean.slice(1, 3), 16) || 124;
-  const g = parseInt(clean.slice(3, 5), 16) || 92;
-  const b = parseInt(clean.slice(5, 7), 16) || 255;
+  const r = parseInt(clean.slice(1, 3), 16) || 37;
+  const g = parseInt(clean.slice(3, 5), 16) || 99;
+  const b = parseInt(clean.slice(5, 7), 16) || 235;
   return `${r}, ${g}, ${b}`;
 }
 
@@ -573,28 +582,25 @@ function applyPreferencesEffects() {
   document.body.classList.toggle('compact-density', !!p.compactMode);
   document.documentElement.classList.toggle('reduce-motion', p.animations === false);
 
-  // Apply custom theme accent color globally with automatic light/dark ink contrast
-  const brand = p.themeColor || '#7c5cff';
+  // Apply flat Graphite + Paper accent color globally with automatic 4.5:1 ink contrast
+  const rawBrand = p.themeColor || '#2563eb';
+  const brand = (rawBrand.toLowerCase() === '#7c5cff' && !p.themeColorCustom) ? '#2563eb' : rawBrand;
   const preset = THEME_COLOR_PALETTE[brand.toLowerCase()];
   const secondary = preset ? preset.secondary : brand;
   const rgb = hexToRgbTuple(brand);
   const brandLum = hexLuminance(brand);
-  const secLum = hexLuminance(secondary);
   const isBrightBrand = brandLum >= 162;
-  const isBrightGrad = isBrightBrand || ((brandLum + secLum) / 2 >= 162);
-  const isBrightSec = secLum >= 162;
-  const brandInk = isBrightGrad ? '#09090b' : '#ffffff';
-  const brandSecInk = isBrightSec ? '#09090b' : '#ffffff';
+  const brandInk = isBrightBrand ? '#141415' : '#ffffff';
   const rootStyle = document.documentElement.style;
   rootStyle.setProperty('--brand', brand);
   rootStyle.setProperty('--brand-rgb', rgb);
   rootStyle.setProperty('--brand-2', secondary);
-  rootStyle.setProperty('--brand-grad', `linear-gradient(135deg, ${brand} 0%, ${secondary} 100%)`);
-  rootStyle.setProperty('--brand-soft', `rgba(${rgb}, 0.16)`);
+  rootStyle.setProperty('--brand-grad', brand);
+  rootStyle.setProperty('--brand-soft', `rgba(${rgb}, 0.14)`);
   rootStyle.setProperty('--brand-ink', brandInk);
-  rootStyle.setProperty('--brand-2-ink', brandSecInk);
-  rootStyle.setProperty('--brand-link-on-light', isBrightGrad ? '#09090b' : brand);
-  document.documentElement.dataset.brandLight = isBrightGrad ? '1' : '0';
+  rootStyle.setProperty('--brand-2-ink', brandInk);
+  rootStyle.setProperty('--brand-link-on-light', isBrightBrand ? '#171717' : brand);
+  document.documentElement.dataset.brandLight = isBrightBrand ? '1' : '0';
 
   // Light / Dark theme mode stays strictly per-device via localStorage so phone & Windows can differ independently
 
@@ -3110,7 +3116,7 @@ function connectWS() {
           }
           if (prevHash && prevHash !== msg.buildHash) {
             showInAppUpdatePrompt({
-              version: msg.version || '1.1.20',
+              version: msg.version || '1.1.21',
               buildHash: msg.buildHash,
               downloadUrl: window.location.origin + '/download/Zovio_Setup.exe?v=' + msg.buildHash
             });
@@ -3151,6 +3157,7 @@ function connectWS() {
         break;
       case 'chat:upsert': {
         const c = msg.chat;
+        const prevChat = S.chats.get(c.id);
         if (c.isDeleted || (c.deletedBy && c.deletedBy.includes(S.user?.id))) {
           S.chats.delete(c.id);
           renderChatList();
@@ -3160,6 +3167,19 @@ function connectWS() {
         if (c.type === 'dm' && c.ownerId !== S.user?.id && !c.isAccepted && !c.lastMessage) {
           break;
         }
+        const myId = S.user?.id;
+        const wasAdmin = Boolean(prevChat && (prevChat.ownerId === myId || (prevChat.admins || []).includes(myId) || prevChat.isAdmin));
+        const isNowAdmin = Boolean(c.ownerId === myId || (c.admins || []).includes(myId) || c.isAdmin);
+        const prevOnlyAdmins = Boolean(prevChat?.settings?.onlyAdmins);
+        const nextOnlyAdmins = Boolean(c.settings?.onlyAdmins);
+        const roleOrAccessChanged = Boolean(
+          prevChat && (
+            wasAdmin !== isNowAdmin ||
+            prevOnlyAdmins !== nextOnlyAdmins ||
+            Boolean(prevChat.isFollowing) !== Boolean(c.isFollowing) ||
+            Boolean(prevChat.isAccepted) !== Boolean(c.isAccepted)
+          )
+        );
         (c.members || []).forEach(u => S.users.set(u.id, u));
         S.chats.set(c.id, c);
         if (isZovioPhoneHost() && c.type !== 'channel') {
@@ -3167,8 +3187,35 @@ function connectWS() {
         }
         if (c.lastMessage) await decryptMsg(c, c.lastMessage);
         renderChatList();
-        if (S.activeChatId === c.id) renderConvoHead();
+        if (S.activeChatId === c.id) {
+          if (roleOrAccessChanged && typeof renderConvoShell === 'function') {
+            renderConvoShell();
+          } else {
+            renderConvoHead();
+          }
+        }
         if (S.infoOpen && S.activeChatId === c.id) renderInfoPane();
+        break;
+      }
+      case 'chat:admin-changed': {
+        const c = msg.chat;
+        if (c && c.id) {
+          S.chats.set(c.id, c);
+          renderChatList();
+          if (S.activeChatId === c.id) {
+            if (typeof renderConvoShell === 'function') renderConvoShell();
+            else renderConvoHead();
+          }
+          if (S.infoOpen && S.activeChatId === c.id) renderInfoPane();
+        }
+        if (msg.chatName) {
+          toast(
+            msg.isAdmin
+              ? `You are now an admin of ${msg.chatName}`
+              : `Your admin role in ${msg.chatName} was updated`,
+            msg.isAdmin ? 'ok' : 'info'
+          );
+        }
         break;
       }
       case 'chat:removed': {
@@ -3568,7 +3615,7 @@ const SETTINGS_FEATURE_INDEX = [
   { id: 'wifisync', title: 'Same-WiFi Phone ↔ PC Sync', desc: 'Automatically transfer local chats & media from phone to PC on same Wi-Fi', tab: 'devices', selector: '#lanSyncCard', keywords: 'wifi network sync transfer phone pc localdb peer' },
   { id: 'linkqr', title: 'Linked Devices & QR Scanner', desc: 'Scan a PC QR code from your phone or manage active desktop sessions', tab: 'devices', selector: '#linkedDevicesList', keywords: 'qr code link device desktop phone session unlink' },
   { id: 'ai', title: 'Zovio AI Usage, Plans & Gemini Key', desc: 'View your AI usage limit, upgrade your plan, or paste your own Gemini API key', tab: 'ai', selector: '#zovioAiSettingsCard', keywords: 'ai zovio gemini limit quota upgrade plan summarize pdf calendar api key' },
-  { id: 'update', title: 'Check for Updates (v1.1.20)', desc: 'Check if a newer Zovio version is ready and install in-app', tab: 'updates', selector: '#settingsUpdateCard', keywords: 'update version upgrade release install patch' },
+  { id: 'update', title: 'Check for Updates (v1.1.21)', desc: 'Check if a newer Zovio version is ready and install in-app', tab: 'updates', selector: '#settingsUpdateCard', keywords: 'update version upgrade release install patch' },
   { id: 'startup', title: 'Launch on Windows Startup', desc: 'Start Zovio automatically when Windows boots', tab: 'updates', selector: '#openAtLoginCheckbox', keywords: 'windows startup boot tray auto launch', desktopOnly: true },
   { id: 'winshare', title: 'Windows 11 Share & Context Menu', desc: 'Share files & links from Windows Share List or Explorer right-click', tab: 'updates', selector: '#winShareCard', keywords: 'windows share sendto context menu explorer file sharetarget', desktopOnly: true },
   { id: 'delete', title: 'Sign Out & Delete Account', desc: 'Sign out on this device or permanently delete your Zovio account', tab: 'account', selector: '#triggerDeleteModalBtn', keywords: 'delete remove account danger zone signout logout' }
@@ -3714,7 +3761,7 @@ async function renderProfileView(tab = currentSettingsTab) {
       return 'Usage limit, upgrade plans & Gemini key';
     }
     if (cat.id === 'updates') {
-      const v = localStorage.getItem('fireupp.installedVersion') || '1.1.20';
+      const v = localStorage.getItem('fireupp.installedVersion') || '1.1.21';
       return `Version v${v} · Auto-updates & startup`;
     }
     return cat.desc;
@@ -4314,22 +4361,23 @@ async function renderProfileView(tab = currentSettingsTab) {
               <div class="pref-desc">Switch between Dark Mode and Light Mode independently on this device</div>
             </div>
             <div class="ws-tabs theme-mode-switcher">
-              <button type="button" class="${(document.documentElement.getAttribute('data-theme') || 'dark') === 'dark' ? 'active' : ''}" data-settheme="dark">🌙 Dark</button>
-              <button type="button" class="${document.documentElement.getAttribute('data-theme') === 'light' ? 'active' : ''}" data-settheme="light">☀️ Light</button>
+              <button type="button" class="${(document.documentElement.getAttribute('data-theme') || 'dark') === 'dark' ? 'active' : ''}" data-settheme="dark">Graphite</button>
+              <button type="button" class="${document.documentElement.getAttribute('data-theme') === 'light' ? 'active' : ''}" data-settheme="light">Paper</button>
             </div>
           </div>
         </div>
 
-        <div class="prof-card glass-panel" style="margin-top:14px">
+        <div class="prof-card glass-panel" style="margin-top:16px">
           <div class="col gap-s">
             <div>
-              <div class="pref-title">Theme Accent Color</div>
-              <div class="pref-desc">Applies across message borders, @usernames, banners, selection highlights, and controls</div>
+              <div class="pref-title">Accent color</div>
+              <div class="pref-desc">Applies to primary actions, selections, and links across the workspace</div>
             </div>
             <div class="theme-color-grid" id="themeColorGrid">
               ${Object.entries(THEME_COLOR_PALETTE).map(([hex, info]) => {
-                const isSel = (p.themeColor || '#7c5cff').toLowerCase() === hex.toLowerCase();
-                return `<button type="button" class="theme-color-swatch ${isSel ? 'active' : ''}" data-themecolor="${hex}" title="${info.name}" style="background:linear-gradient(135deg, ${hex}, ${info.secondary})"></button>`;
+                const activeHex = (p.themeColor && !(p.themeColor.toLowerCase() === '#7c5cff' && !p.themeColorCustom)) ? p.themeColor : '#2563eb';
+                const isSel = activeHex.toLowerCase() === hex.toLowerCase();
+                return `<button type="button" class="theme-color-swatch ${isSel ? 'active' : ''}" data-themecolor="${hex}" title="${info.name}" style="background:${hex}"></button>`;
               }).join('')}
             </div>
           </div>
@@ -4346,12 +4394,14 @@ async function renderProfileView(tab = currentSettingsTab) {
             </div>
             <div class="chat-bg-preset-grid" id="chatBgPresetGrid">
               ${Object.entries(CHAT_BG_PRESETS).map(([key, info]) => {
-                const activePreset = (p.chatBgPreset || 'default') === key;
+                const locked = Boolean(info.proOnly && !window.isZovioPro?.());
+                const activePreset = !locked && (p.chatBgPreset || 'default') === key;
                 const previewBg = info.css === 'none' ? 'var(--bg-1)' : info.css;
                 return `
-                  <button type="button" class="chat-bg-preset-card ${activePreset ? 'active' : ''}" data-bgpreset="${key}" style="position:relative">
+                  <button type="button" class="chat-bg-preset-card ${activePreset ? 'active' : ''} ${locked ? 'is-pro-locked' : ''}" data-bgpreset="${key}" data-prolocked="${locked ? '1' : '0'}" style="position:relative">
                     <span class="chat-bg-preset-preview" style="background-color:var(--bg-1);background-image:${info.css === 'none' ? 'none' : previewBg}"></span>
                     <span class="chat-bg-preset-name">${info.name}</span>
+                    ${locked ? '<span class="zovio-pro-lock-tag">Pro</span>' : ''}
                   </button>`;
               }).join('')}
             </div>
@@ -4447,13 +4497,19 @@ async function renderProfileView(tab = currentSettingsTab) {
       };
     }
 
-    $$('[data-bgpreset]', mainArea).forEach(btn => {
+    $('[data-bgpreset]', mainArea).forEach(btn => {
       btn.onclick = () => {
         const key = btn.dataset.bgpreset;
+        const info = CHAT_BG_PRESETS[key];
+        if (info?.proOnly && !window.isZovioPro?.()) {
+          toast('Upgrade to Zovio Plus or Pro to unlock premium chat wallpapers');
+          window.openStoragePlansModal?.('plus');
+          return;
+        }
         if (!S.user.preferences) S.user.preferences = {};
         S.user.preferences.chatBgPreset = key;
         S.user.prefs = S.user.preferences;
-        $$('[data-bgpreset]', mainArea).forEach(b => b.classList.toggle('active', b === btn));
+        $('[data-bgpreset]', mainArea).forEach(b => b.classList.toggle('active', b === btn));
         SoundFX.play('toggle');
         savePrefsToServer();
       };
@@ -6487,7 +6543,7 @@ async function renderProfileView(tab = currentSettingsTab) {
 
   // TAB: APP & UPDATES
   else if (tab === 'updates') {
-    const installedVer = localStorage.getItem('fireupp.installedVersion') || '1.1.20';
+    const installedVer = localStorage.getItem('fireupp.installedVersion') || '1.1.21';
     mainArea.innerHTML = `
       <div class="settings-pane-wrap">
         <div class="settings-pane-head">
@@ -11255,7 +11311,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   const tbUpdateBtn = document.getElementById('tbUpdateBtn');
   if (tbUpdateBtn) {
     tbUpdateBtn.onclick = () => {
-      installInAppUpdate(S.latestUpdateInfo || { version: '1.1.20', buildHash: S.latestBuildHash || String(Date.now()) });
+      installInAppUpdate(S.latestUpdateInfo || { version: '1.1.21', buildHash: S.latestBuildHash || String(Date.now()) });
     };
   }
 
@@ -11377,7 +11433,7 @@ function showInAppUpdatePrompt(res, forceShow = false) {
         <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:rgba(16,185,129,0.2);color:#34d399;font-size:16px;">⚡</span>
         <div>
           <div>New Update Available</div>
-          <div style="font-size:11px;font-weight:600;color:#94a3b8;">Version ${esc(res.version || '1.1.20')} &bull; Ready to install</div>
+          <div style="font-size:11px;font-weight:600;color:#94a3b8;">Version ${esc(res.version || '1.1.21')} &bull; Ready to install</div>
         </div>
       </div>
       <button type="button" id="closeUpdateBanner" style="background:none;border:none;color:#94a3b8;font-size:16px;cursor:pointer;padding:2px 6px;" title="Dismiss">✕</button>
@@ -11436,7 +11492,7 @@ async function checkAppVersion(manualTrigger = false) {
       const banner = document.getElementById('appUpdateBanner');
       if (banner) banner.remove();
       if (manualTrigger) {
-        toast(`You are running the latest version of Zovio (v${res.version || '1.1.20'})!`, 'ok');
+        toast(`You are running the latest version of Zovio (v${res.version || '1.1.21'})!`, 'ok');
       }
     }
   } catch (_) {}
@@ -11470,7 +11526,7 @@ async function activatePlanCheckout(planId, planObj, onDone) {
 
     const orderResp = await api('/api/billing/create-order', { method: 'POST', body: { planId } });
     const useExternalCheckout = isNativeExternalAuthHost();
-    if (orderResp.live && orderResp.order?.id && orderResp.keyId) {
+    if (orderResp.live && orderResp.keyId && (orderResp.order?.id || orderResp.testMode)) {
       // Desktop Electron & Android WebView route Razorpay 3DS/OTP checkouts via system browser
       if (useExternalCheckout && orderResp.sessionId) {
         const payUrl = `${window.location.origin}/checkout.html?sid=${encodeURIComponent(orderResp.sessionId)}`;
@@ -11508,15 +11564,14 @@ async function activatePlanCheckout(planId, planObj, onDone) {
 
       await loadRazorpayScript();
       await new Promise((resolve, reject) => {
-        const rzp = new window.Razorpay({
+        const rzpOpts = {
           key: orderResp.keyId,
-          amount: orderResp.order.amount,
-          currency: orderResp.order.currency || 'INR',
-          name: 'Zovio Cloud',
+          amount: orderResp.order?.amount || (planObj.priceInr * 100),
+          currency: orderResp.order?.currency || 'INR',
+          name: 'Zovio',
           description: `${planObj.name} (${fmtBytes(planObj.quotaBytes)} storage)`,
-          order_id: orderResp.order.id,
           prefill: { name: S.user?.name || '', email: S.user?.email || '' },
-          theme: { color: '#7c5cff' },
+          theme: { color: '#2563eb' },
           handler: async (resp) => {
             try {
               const res = await api('/api/billing/activate', {
@@ -11536,7 +11591,9 @@ async function activatePlanCheckout(planId, planObj, onDone) {
             } catch (err) { reject(err); }
           },
           modal: { ondismiss: () => resolve() }
-        });
+        };
+        if (orderResp.order?.id) rzpOpts.order_id = orderResp.order.id;
+        const rzp = new window.Razorpay(rzpOpts);
         rzp.open();
       });
       return;
@@ -11562,7 +11619,7 @@ async function activateAiPlanCheckout(planId, planObj, onDone) {
   try {
     const orderResp = await api('/api/ai/billing/create-order', { method: 'POST', body: { planId } });
     const useExternalCheckout = isNativeExternalAuthHost();
-    if (orderResp.live && orderResp.order?.id && orderResp.keyId) {
+    if (orderResp.live && orderResp.keyId && (orderResp.order?.id || orderResp.testMode)) {
       if (useExternalCheckout && orderResp.sessionId) {
         const payUrl = `${window.location.origin}/checkout.html?sid=${encodeURIComponent(orderResp.sessionId)}`;
         openZovioExternal(payUrl);
@@ -11598,15 +11655,14 @@ async function activateAiPlanCheckout(planId, planObj, onDone) {
 
       await loadRazorpayScript();
       await new Promise((resolve, reject) => {
-        const rzp = new window.Razorpay({
+        const aiRzpOpts = {
           key: orderResp.keyId,
-          amount: orderResp.order.amount,
-          currency: orderResp.order.currency || 'INR',
+          amount: orderResp.order?.amount || (planObj.priceInr * 100),
+          currency: orderResp.order?.currency || 'INR',
           name: 'Zovio AI',
           description: `${planObj.name} (${planObj.dailyLimit}/day · ${planObj.monthlyLimit}/mo)`,
-          order_id: orderResp.order.id,
           prefill: { name: S.user?.name || '', email: S.user?.email || '' },
-          theme: { color: '#7c5cff' },
+          theme: { color: '#2563eb' },
           handler: async (resp) => {
             try {
               const res = await api('/api/ai/billing/activate', {
@@ -11625,7 +11681,9 @@ async function activateAiPlanCheckout(planId, planObj, onDone) {
             } catch (err) { reject(err); }
           },
           modal: { ondismiss: () => resolve() }
-        });
+        };
+        if (orderResp.order?.id) aiRzpOpts.order_id = orderResp.order.id;
+        const rzp = new window.Razorpay(aiRzpOpts);
         rzp.open();
       });
       return;
@@ -11656,7 +11714,7 @@ async function mountStoragePlansPane(container, highlightPlanId = null, onUpdate
     const used = Number(bd.totalBytes || 0);
     const quota = Math.max(1, Number(data.quotaBytes || (1.5 * 1024 ** 3)));
     const pct = Math.min(100, Math.round((used / quota) * 1000) / 10);
-    const barColor = pct >= 90 ? '#ef4444' : pct >= 70 ? '#f59e0b' : 'linear-gradient(90deg,#7c5cff,#10b981)';
+    const barColor = pct >= 90 ? '#dc2626' : pct >= 70 ? '#d97706' : 'var(--brand)';
     const localStats = window.ZovioLocalDB ? await ZovioLocalDB.getStats().catch(() => null) : null;
     const isLiveGateway = Boolean(data.liveGatewayConfigured);
 
@@ -11701,7 +11759,7 @@ async function mountStoragePlansPane(container, highlightPlanId = null, onUpdate
             <div class="prof-card" style="margin:0;display:flex;flex-direction:column;justify-content:space-between;border:${isHighlight ? '1.5px solid rgba(245,158,11,0.75)' : isCurrent ? '1.5px solid var(--brand)' : '1px solid var(--border)'};background:${plan.id === 'pro' ? 'linear-gradient(160deg, rgba(245,158,11,0.08), rgba(124,92,255,0.08))' : 'var(--bg-2)'}">
               <div>
                 <div class="row between align-center" style="margin-bottom:6px">
-                  <span style="font-weight:800;font-size:16px">${plan.id === 'pro' ? '👑 ' : plan.id === 'plus' ? '⚡ ' : '🌱 '}${esc(plan.name)}</span>
+                  <span style="font-weight:600;font-size:15px">${esc(plan.name)}</span>
                   ${isCurrent ? '<span class="pill green xs">Current</span>' : plan.id === 'pro' ? '<span class="pill amber xs">Best Value</span>' : ''}
                 </div>
                 <div style="font-size:24px;font-weight:900;margin:6px 0 2px">${plan.priceInr === 0 ? 'Free' : `₹${plan.priceInr}`}<span class="muted xs" style="font-weight:500">${plan.priceInr === 0 ? '' : ' / month'}</span></div>
@@ -11740,7 +11798,15 @@ async function mountStoragePlansPane(container, highlightPlanId = null, onUpdate
   }
 }
 
-window.openStoragePlansModal = () => {};
+window.openStoragePlansModal = (highlightPlanId = 'pro') => {
+  showModal('Zovio Plans', '<div id="zovioPlansModalHost" style="min-height:220px"><div class="muted xs">Loading plans…</div></div>', box => {
+    const host = $('#zovioPlansModalHost', box);
+    mountStoragePlansPane(host, highlightPlanId, () => {
+      applyPreferencesEffects();
+      if (typeof renderStickerGifDrawer === 'function') renderStickerGifDrawer();
+    });
+  });
+};
 
 // ==========================================================================
 // ANDROID CAPACITOR + NATIVE KOTLIN MEDIA BRIDGE & WHATSAPP QR LINKING
@@ -11944,10 +12010,24 @@ window.openStoragePlansModal = () => {};
       if (!p?.shareAppend) return { ok: false };
       return await p.shareAppend({ token: String(token || ''), dataB64: String(dataB64 || '') });
     },
-    shareCommit: async (token, text = '') => {
+    shareCommit: async (token, text = '', mime = '', title = '') => {
       const p = getMediaPlugin();
       if (!p?.shareCommit) return { ok: false };
-      return await p.shareCommit({ token: String(token || ''), text: String(text || '') });
+      return await p.shareCommit({
+        token: String(token || ''),
+        text: String(text || ''),
+        mime: String(mime || '*/*'),
+        title: String(title || 'Open or Save via Zovio')
+      });
+    },
+    saveFileCommit: async (token, fileName = '', mime = '') => {
+      const p = getMediaPlugin();
+      if (!p?.saveFileCommit) return { ok: false, unsupported: true };
+      return await p.saveFileCommit({
+        token: String(token || ''),
+        fileName: String(fileName || 'zovio_file'),
+        mime: String(mime || 'application/octet-stream')
+      });
     },
     shareText: async (text = '', title = '') => {
       const p = getMediaPlugin();

@@ -2601,19 +2601,22 @@ function renderSgItems(container) {
       return;
     }
 
+    const hasPro = Boolean(window.isZovioPro?.());
     container.innerHTML = `
       <div class="sg-grid stickers">
         ${items.map(s => {
           const staticUrl = s.url.replace('/512.webp', '/512.png');
+          const locked = Boolean(s.proOnly && !hasPro);
           return `
-            <button type="button" class="sg-item sticker-item" data-sid="${s.id}" data-anim="${s.url}" data-static="${staticUrl}" title="${esc(s.title)}" style="position:relative">
+            <button type="button" class="sg-item sticker-item ${locked ? 'is-pro-locked' : ''}" data-sid="${s.id}" data-anim="${s.url}" data-static="${staticUrl}" data-locked="${locked ? '1' : '0'}" title="${esc(locked ? s.title + ' — Zovio Plus / Pro' : s.title)}" style="position:relative">
               <img src="${staticUrl}" alt="${esc(s.title)}" loading="lazy" onerror="this.closest('.sticker-item')?.remove()">
+              ${locked ? '<span class="zovio-pro-lock-tag">Pro</span>' : ''}
             </button>
           `;
         }).join('')}
       </div>`;
 
-    $$('.sg-item.sticker-item', container).forEach(b => {
+    $('.sg-item.sticker-item', container).forEach(b => {
       const img = b.querySelector('img');
       const animUrl = b.dataset.anim;
       const staticUrl = b.dataset.static;
@@ -2626,6 +2629,12 @@ function renderSgItems(container) {
       b.onclick = () => {
         const item = CURATED_STICKERS.find(s => s.id === b.dataset.sid);
         if (!item) return;
+        if (item.proOnly && !window.isZovioPro?.()) {
+          closeStickerGifDrawer();
+          toast('Premium animated stickers require Zovio Plus or Pro');
+          window.openStoragePlansModal?.('plus');
+          return;
+        }
         sendSticker(item);
       };
     });
@@ -6305,11 +6314,14 @@ function formatWhatsappInlineText(rawText, query = '') {
   let html = highlightMatches(rawText, query);
   // Code spans first so markdown delimiters inside code stay literal
   html = html.replace(/`([^`\n]+?)`/g, '<code class="msg-inline-code">$1</code>');
-  // Bold (*text*)
+  // Standard Markdown bold (**text**) before single-asterisk WhatsApp bold
+  html = html.replace(/\*\*([^\n*][^*\n]*?)\*\*/g, '<strong>$1</strong>');
+  // WhatsApp Bold (*text*)
   html = html.replace(/(^|[\s(>\[~])\*([^*\n]+?)\*(?=$|[\s.,!?;:)<\]~])/g, '$1<strong>$2</strong>');
   // Italic (_text_)
   html = html.replace(/(^|[\s(>\[*~])_([^_\n]+?)_(?=$|[\s.,!?;:)<\]*~])/g, '$1<em>$2</em>');
-  // Strikethrough (~text~)
+  // Strikethrough (~text~ or ~~text~~)
+  html = html.replace(/~~([^~\n]+?)~~/g, '<del>$1</del>');
   html = html.replace(/(^|[\s(>\[*_])~([^~\n]+?)~(?=$|[\s.,!?;:)<\]*_])/g, '$1<del>$2</del>');
   return html;
 }
@@ -6352,16 +6364,63 @@ function renderRichTextWithLinks(rawText, query = '') {
     return formatWhatsappInlineText(pt.val, query);
   }).join('');
 
-  // Render bullet lines cleanly when text lines start with - , * , or •
-  if (/(^|\n)\s*[-*•]\s+/.test(str)) {
-    inlineHTML = inlineHTML.split('\n').map(line => {
+  // Render Markdown headings (# / ## / ### / ####), bullet lists, numbered lists, blockquotes & fenced code blocks
+  const hasBlockMd = /(^|\n)\s*(#{1,4}\s+|[-*•]\s+|\d+[.)]\s+|&gt;\s+|>s+|```|---$)/m.test(str);
+  if (hasBlockMd) {
+    const rawLines = inlineHTML.split('\n');
+    const rendered = [];
+    let inFence = false;
+    let fenceLines = [];
+    for (const line of rawLines) {
+      const t = line.trim();
+      if (/^```/.test(t)) {
+        if (!inFence) {
+          inFence = true;
+          fenceLines = [];
+        } else {
+          rendered.push(`<pre class="msg-md-pre"><code>${fenceLines.join('\n')}</code></pre>`);
+          inFence = false;
+          fenceLines = [];
+        }
+        continue;
+      }
+      if (inFence) {
+        fenceLines.push(line);
+        continue;
+      }
+      const hm = line.match(/^\s*(#{1,4})\s+(.+)$/);
+      if (hm) {
+        const lvl = Math.min(4, Math.max(1, hm[1].length));
+        rendered.push(`<div class="msg-md-h msg-md-h${lvl}">${hm[2]}</div>`);
+        continue;
+      }
       const bm = line.match(/^\s*(?:[-*•])\s+(.*)$/);
       if (bm) {
-        return `<div class="msg-bullet-line"><span class="msg-bullet-dot">•</span><span class="msg-bullet-body">${bm[1]}</span></div>`;
+        rendered.push(`<div class="msg-bullet-line"><span class="msg-bullet-dot">•</span><span class="msg-bullet-body">${bm[1]}</span></div>`);
+        continue;
       }
-      return line;
-    }).join('<br>');
-    inlineHTML = inlineHTML.replace(/<\/div><br><div/g, '</div><div');
+      const nm = line.match(/^\s*(\d+[.)])\s+(.*)$/);
+      if (nm) {
+        rendered.push(`<div class="msg-bullet-line msg-num-line"><span class="msg-bullet-num">${nm[1]}</span><span class="msg-bullet-body">${nm[2]}</span></div>`);
+        continue;
+      }
+      const qm = line.match(/^\s*&gt;\s?(.*)$/);
+      if (qm) {
+        rendered.push(`<div class="msg-md-quote">${qm[1]}</div>`);
+        continue;
+      }
+      if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) {
+        rendered.push('<hr class="msg-md-hr">');
+        continue;
+      }
+      rendered.push(line);
+    }
+    if (inFence && fenceLines.length) {
+      rendered.push(`<pre class="msg-md-pre"><code>${fenceLines.join('\n')}</code></pre>`);
+    }
+    inlineHTML = rendered.join('<br>')
+      .replace(/(<\/(?:div|pre)>|<hr class="msg-md-hr">)<br>(<(?:div|pre|hr)\b)/g, '$1$2')
+      .replace(/(<\/(?:div|pre)>|<hr class="msg-md-hr">)<br>(?=<\/(?:div|pre)>)/g, '$1');
   }
 
   let cardsHTML = '';
@@ -10145,6 +10204,100 @@ async function autoRenderInlineMedia(chat, mid, kind, slot) {
   }
 }
 
+function inferMimeFromFileName(name, fallbackMime) {
+  const ext = String(name || '').split('.').pop().toLowerCase();
+  const map = {
+    pdf: 'application/pdf',
+    doc: 'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    xls: 'application/vnd.ms-excel',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ppt: 'application/vnd.ms-powerpoint',
+    pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    txt: 'text/plain',
+    csv: 'text/csv',
+    rtf: 'application/rtf',
+    zip: 'application/zip',
+    rar: 'application/vnd.rar',
+    '7z': 'application/x-7z-compressed',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    webp: 'image/webp',
+    gif: 'image/gif',
+    mp4: 'video/mp4',
+    mov: 'video/quicktime',
+    webm: 'video/webm',
+    mp3: 'audio/mpeg',
+    wav: 'audio/wav',
+    m4a: 'audio/mp4',
+    apk: 'application/vnd.android.package-archive'
+  };
+  if (map[ext]) return map[ext];
+  if (fallbackMime && fallbackMime !== 'application/octet-stream') return fallbackMime;
+  return 'application/octet-stream';
+}
+
+window.zovioSaveBlobFile = async function zovioSaveBlobFile(blobOrUrl, rawName, rawMime) {
+  const blob = blobOrUrl instanceof Blob ? blobOrUrl : await (await fetch(blobOrUrl)).blob();
+  const mime = inferMimeFromFileName(rawName, rawMime || blob.type);
+  const extFromMime = (mime.split('/')[1] || 'bin').split(';')[0].replace(/[^a-z0-9]/gi, '');
+  const fileName = String(rawName || '').trim() || `zovio-file-${Date.now()}.${extFromMime || 'bin'}`;
+
+  // 1. Android Capacitor App: stream chunks to native layer (MediaStore Downloads if supported, else native FileProvider chooser)
+  if (window.ZovioAndroid?.isAvailable?.() && window.ZovioAndroid?.shareBegin) {
+    if (blob.size > 512 * 1024) toast('Preparing file for device…');
+    const beg = await window.ZovioAndroid.shareBegin({ fileName, mimeType: mime });
+    if (!beg?.token) throw new Error(beg?.error || 'Could not initialize native file save');
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const chunkBytes = 196608; // 192 KiB (exact multiple of 3 for base64)
+    for (let off = 0; off < bytes.length; off += chunkBytes) {
+      const b64 = _bytesToBase64Chunk(bytes.subarray(off, Math.min(bytes.length, off + chunkBytes)));
+      const appRes = await window.ZovioAndroid.shareAppend(beg.token, b64);
+      if (appRes && appRes.ok === false) throw new Error(appRes.error || 'Failed writing file chunk');
+    }
+    if (window.ZovioAndroid?.saveFileCommit) {
+      const saved = await window.ZovioAndroid.saveFileCommit(beg.token, fileName, mime);
+      if (saved?.ok) {
+        toast(`Saved to Downloads: ${fileName}`, 'ok');
+        return true;
+      }
+    }
+    await window.ZovioAndroid.shareCommit(beg.token, '', mime, `Save or open ${fileName}`);
+    toast(`Ready to save or open ${fileName}`, 'ok');
+    return true;
+  }
+
+  // 2. Desktop & Mobile Browsers: ensure typed Blob URL and DOM-attached anchor click
+  const typedBlob = blob.type === mime ? blob : new Blob([blob], { type: mime });
+  const tempUrl = URL.createObjectURL(typedBlob);
+  try {
+    const isMobileWeb = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    const a = document.createElement('a');
+    a.href = tempUrl;
+    a.download = fileName;
+    a.rel = 'noopener';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      try { a.remove(); } catch {}
+      try { URL.revokeObjectURL(tempUrl); } catch {}
+    }, isMobileWeb ? 15000 : 4000);
+    toast(`Downloading ${fileName}`, 'ok');
+    return true;
+  } catch (err) {
+    try { URL.revokeObjectURL(tempUrl); } catch {}
+    // Fallback to Web Share sheet on iOS/Android browsers if direct anchor download is blocked
+    const fileObj = new File([typedBlob], fileName, { type: mime });
+    if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [fileObj] }))) {
+      await navigator.share({ files: [fileObj], title: fileName });
+      return true;
+    }
+    throw err;
+  }
+};
+
 async function downloadAttachment(chat, mid) {
   const m = (S.msgs.get(chat.id) || []).find(x => x.id === mid);
   if (!m) return;
@@ -10153,14 +10306,13 @@ async function downloadAttachment(chat, mid) {
   if (prog) prog.classList.remove('hidden');
   try {
     const url = await fetchDecryptedBlob(m, pct => {
-      if (prog) prog.firstElementChild.style.width = `${pct}%`;
+      if (prog && prog.firstElementChild) prog.firstElementChild.style.width = `${pct}%`;
     });
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = p.name || 'download';
-    a.click();
+    const fallbackExt = (p.mime || '').includes('pdf') ? 'pdf' : (m.kind === 'image' ? 'jpg' : m.kind === 'video' ? 'mp4' : 'bin');
+    const fileName = p.name || `zovio-${m.kind || 'file'}-${Date.now()}.${fallbackExt}`;
+    await window.zovioSaveBlobFile(url, fileName, p.mime || '');
   } catch (e) {
-    toast(e.message, 'err');
+    if (e?.name !== 'AbortError') toast(e?.message || 'Download failed', 'err');
   } finally {
     if (prog) prog.classList.add('hidden');
   }
@@ -10210,7 +10362,7 @@ async function shareChatMessage(chat, msgOrId) {
           const b64 = _bytesToBase64Chunk(bytes.subarray(off, Math.min(bytes.length, off + chunkBytes)));
           await window.ZovioAndroid.shareAppend(token, b64);
         }
-        await window.ZovioAndroid.shareCommit(token, p.caption || '');
+        await window.ZovioAndroid.shareCommit(token, p.caption || '', mime, fileName);
         return;
       }
 

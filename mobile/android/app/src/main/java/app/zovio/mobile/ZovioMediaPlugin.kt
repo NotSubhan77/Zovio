@@ -552,6 +552,54 @@ class ZovioMediaPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun saveFileCommit(call: PluginCall) {
+        val token = call.getString("token", "") ?: ""
+        val rawName = call.getString("fileName", "zovio_file") ?: "zovio_file"
+        val mime = (call.getString("mime", "application/octet-stream") ?: "application/octet-stream").ifEmpty { "application/octet-stream" }
+        if (token.isEmpty() || token.contains("..") || token.contains('/') || token.contains('\\')) {
+            call.resolve(JSObject().put("ok", false).put("error", "Invalid file token"))
+            return
+        }
+        try {
+            val srcFile = java.io.File(getSharedCacheDir(), token)
+            if (!srcFile.exists()) {
+                call.resolve(JSObject().put("ok", false).put("error", "Temporary file not found"))
+                return
+            }
+            val safeDisplayName = rawName.replace(Regex("[\\\\/:*?\"<>|]+"), "_").trim().ifEmpty { "zovio_file_${System.currentTimeMillis()}" }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Downloads.DISPLAY_NAME, safeDisplayName)
+                    put(android.provider.MediaStore.Downloads.MIME_TYPE, mime)
+                    put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/Zovio")
+                    put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val resolver = context.contentResolver
+                val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: throw java.io.IOException("Could not create download entry")
+                resolver.openOutputStream(uri)?.use { out ->
+                    srcFile.inputStream().use { inp -> inp.copyTo(out) }
+                } ?: throw java.io.IOException("Could not open download output stream")
+                values.clear()
+                values.put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+                try { srcFile.delete() } catch (_: Exception) {}
+                call.resolve(JSObject().put("ok", true).put("uri", uri.toString()).put("fileName", safeDisplayName))
+            } else {
+                @Suppress("DEPRECATION")
+                val dlDir = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "Zovio")
+                if (!dlDir.exists()) dlDir.mkdirs()
+                val dest = java.io.File(dlDir, safeDisplayName)
+                srcFile.copyTo(dest, overwrite = true)
+                try { srcFile.delete() } catch (_: Exception) {}
+                call.resolve(JSObject().put("ok", true).put("path", dest.absolutePath).put("fileName", safeDisplayName))
+            }
+        } catch (e: Exception) {
+            call.resolve(JSObject().put("ok", false).put("error", e.message ?: "Failed saving to Downloads"))
+        }
+    }
+
+    @PluginMethod
     fun shareText(call: PluginCall) {
         val text = call.getString("text", "") ?: ""
         val title = call.getString("title", "Share via Zovio") ?: "Share via Zovio"

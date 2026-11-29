@@ -434,6 +434,15 @@ function renderWorkspaceView() {
 // ==========================================================================
 // 1. TODAY (Fixed Focus Task Addition + Live Clock)
 // ==========================================================================
+function fmtTaskTime(tStr) {
+  if (!tStr || !/^\d{2}:\d{2}/.test(String(tStr))) return '';
+  const [hh, mm] = String(tStr).split(':').map(Number);
+  if (Number.isNaN(hh) || Number.isNaN(mm)) return '';
+  const ampm = hh >= 12 ? 'PM' : 'AM';
+  const h12 = (hh % 12) || 12;
+  return `${h12}:${String(mm).padStart(2, '0')} ${ampm}`;
+}
+
 function renderTodayTab(box) {
   if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
   const now = new Date();
@@ -455,36 +464,36 @@ function renderTodayTab(box) {
     <div class="today-hero">
       <div>
         <div style="font-size:13px;opacity:.85;font-weight:600">${now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</div>
-        <h1 style="font-size:28px;font-weight:800;margin-top:4px">${greet}, ${esc(S.user.name.split(' ')[0])} ✨</h1>
-        <p style="opacity:.9;margin-top:4px">You have <b>${tasks.length}</b> focus task${tasks.length === 1 ? '' : 's'} and <b>${events.length}</b> event${events.length === 1 ? '' : 's'} scheduled today.</p>
+        <h1 style="font-size:26px;font-weight:600;margin-top:4px">${greet}, ${esc(S.user.name.split(' ')[0])}</h1>
+        <p style="opacity:.85;margin-top:4px"><b>${tasks.length}</b> open task${tasks.length === 1 ? '' : 's'} and <b>${events.length}</b> event${events.length === 1 ? '' : 's'} today</p>
       </div>
-      <div class="today-clock" id="liveClock">${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</div>
+      <div class="today-clock mono" id="liveClock">${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</div>
     </div>
 
     <div class="grid-3">
       <div class="card">
         <h3>
-          <span>🎯 Focus Tasks (${tasks.length})</span>
-          <button type="button" class="btn sm ghost" id="goTasksBtn">All Tasks →</button>
+          <span>Focus tasks (${tasks.length})</span>
+          <button type="button" class="btn sm ghost" id="goTasksBtn">All tasks</button>
         </h3>
         <form id="focusTaskForm" class="row gap-xs focus-task-form">
-          <input id="quickTaskIn" placeholder="Type a focus task for today…" style="flex:1;min-width:0">
+          <input id="quickTaskIn" placeholder="Add a focus task for today" style="flex:1;min-width:0">
           <select id="quickTaskPrio" class="focus-prio-select">
-            <option value="high">🔥 High</option>
-            <option value="medium" selected>⚡ Med</option>
-            <option value="low">🌱 Low</option>
+            <option value="high">High</option>
+            <option value="medium" selected>Medium</option>
+            <option value="low">Low</option>
           </select>
-          <button type="submit" class="btn primary" id="quickTaskBtn">+ Add</button>
+          <button type="submit" class="btn primary" id="quickTaskBtn">Add</button>
         </form>
         <div class="col gap-s" style="margin-top:4px">
           ${tasks.slice(0, 6).map(t => `
             <div class="task-card" style="align-items:center">
               <div class="todo-box" data-done="${t.id}" style="cursor:pointer" title="Mark complete"></div>
               <div style="flex:1;min-width:0">
-                <div style="font-weight:700">${esc(t.title)}</div>
-                <div class="row gap-xs" style="margin-top:3px">
+                <div style="font-weight:500">${esc(t.title)}</div>
+                <div class="row gap-xs wrap" style="margin-top:4px">
                   <span class="pill ${t.priority === 'high' ? 'red' : t.priority === 'low' ? 'green' : 'amber'}">${esc(t.priority || 'medium')}</span>
-                  ${t.due ? `<small class="muted">Due ${esc(t.due)}</small>` : ''}
+                  ${t.due ? `<small class="muted mono">Due ${esc(t.due)}${t.dueTime ? ' · ' + esc(fmtTaskTime(t.dueTime)) : ''}</small>` : (t.dueTime ? `<small class="muted mono">${esc(fmtTaskTime(t.dueTime))}</small>` : '')}
                 </div>
               </div>
               <button type="button" class="icon-btn" data-deltoday="${t.id}" title="Delete">${icon('trash')}</button>
@@ -498,7 +507,7 @@ function renderTodayTab(box) {
       </div>
 
       <div class="card">
-        <h3><span>📅 Today's Schedule</span><button type="button" class="btn sm ghost" id="goCalBtn">Calendar →</button></h3>
+        <h3><span>Today's schedule</span><button type="button" class="btn sm ghost" id="goCalBtn">Calendar</button></h3>
         <div class="col gap-s">
           ${events.map(ev => `
             <div class="task-card">
@@ -515,7 +524,7 @@ function renderTodayTab(box) {
       </div>
 
       <div class="card">
-        <h3><span>📝 Recent Notes</span><button type="button" class="btn sm ghost" id="goNotesBtn">All Notes →</button></h3>
+        <h3><span>Recent notes</span><button type="button" class="btn sm ghost" id="goNotesBtn">All notes</button></h3>
         <div class="col gap-s">
           ${notes.map(n => `
             <div class="task-card" data-open-note="${n.id}" style="flex-direction:column;gap:4px;cursor:pointer;border-left:3px solid ${esc(n.color || '#7c5cff')}">
@@ -579,19 +588,20 @@ function renderTodayTab(box) {
 }
 
 function openQuickFocusTaskModal(todayISO) {
-  showModal('🎯 Add Focus Task', `
-    <label class="col gap-xs"><span class="muted">Task Title</span><input id="mFocusTitle" placeholder="Complete UI design review…"></label>
-    <div class="row gap-s">
-      <label style="flex:1">Priority
+  showModal('Add focus task', `
+    <label class="col gap-xs"><span class="muted">Task title</span><input id="mFocusTitle" placeholder="Complete UI design review"></label>
+    <div class="row gap-s wrap">
+      <label style="flex:1;min-width:120px">Priority
         <select id="mFocusPrio">
-          <option value="high">🔥 High Priority</option>
-          <option value="medium" selected>⚡ Medium Priority</option>
-          <option value="low">🌱 Low Priority</option>
+          <option value="high">High</option>
+          <option value="medium" selected>Medium</option>
+          <option value="low">Low</option>
         </select>
       </label>
-      <label style="flex:1">Due Date<input id="mFocusDue" type="date" value="${todayISO}"></label>
+      <label style="flex:1;min-width:130px">Due date<input id="mFocusDue" type="date" value="${todayISO}"></label>
+      <label style="flex:1;min-width:120px">Time (optional)<input id="mFocusTime" type="time"></label>
     </div>
-    <button class="btn primary lg" id="mFocusSaveBtn">+ Add Focus Task</button>
+    <button class="btn primary lg" id="mFocusSaveBtn">Add focus task</button>
   `, mbox => {
     $('#mFocusTitle', mbox).focus();
     $('#mFocusSaveBtn', mbox).onclick = async () => {
@@ -603,6 +613,7 @@ function openQuickFocusTaskModal(todayISO) {
         status: 'todo',
         priority: $('#mFocusPrio', mbox).value,
         due: $('#mFocusDue', mbox).value,
+        dueTime: $('#mFocusTime', mbox).value || '',
         tag: 'Focus'
       });
     };
@@ -625,9 +636,9 @@ function renderTasksTab(box) {
   const pct = allTasks.length ? Math.round((doneCnt / allTasks.length) * 100) : 0;
 
   const cols = [
-    ['todo', '📋 To Do', 'amber'],
-    ['doing', '⚡ In Progress', ''],
-    ['done', '✅ Completed', 'green']
+    ['todo', 'To do', 'amber'],
+    ['doing', 'In progress', ''],
+    ['done', 'Completed', 'green']
   ];
 
   const nextTasksHtml = `
@@ -639,15 +650,16 @@ function renderTasksTab(box) {
     </div>
 
     <form class="task-composer-card" id="taskCreateForm">
-      <input id="tTitle" class="task-title-in" placeholder="✨ What needs to get done? Type a task title…">
-      <input id="tTag" class="task-tag-in" placeholder="Tag (e.g. Design, Dev)">
-      <input id="tDue" class="task-due-in" type="date" value="${todayISO}">
+      <input id="tTitle" class="task-title-in" placeholder="Task title">
+      <input id="tTag" class="task-tag-in" placeholder="Tag (Design, Dev)">
+      <input id="tDue" class="task-due-in" type="date" value="${todayISO}" title="Due date">
+      <input id="tTime" class="task-time-in" type="time" title="Time (optional)" aria-label="Optional task time">
       <select id="tPrio" class="task-prio-in">
-        <option value="high">🔥 High Priority</option>
-        <option value="medium" selected>⚡ Medium</option>
-        <option value="low">🌱 Low Priority</option>
+        <option value="high">High priority</option>
+        <option value="medium" selected>Medium priority</option>
+        <option value="low">Low priority</option>
       </select>
-      <button type="submit" class="btn primary task-add-btn" id="tAddBtn">+ Add Task</button>
+      <button type="submit" class="btn primary task-add-btn" id="tAddBtn">Add task</button>
     </form>
 
     <div class="ws-prio-bar" style="margin-bottom:16px">
@@ -680,7 +692,7 @@ function renderTasksTab(box) {
                     <div class="row gap-xs wrap" style="margin-top:6px">
                       <span class="pill ${t.priority === 'high' ? 'red' : t.priority === 'low' ? 'green' : 'amber'}">${esc(t.priority || 'medium')}</span>
                       ${t.tag ? `<span class="pill">${esc(t.tag)}</span>` : ''}
-                      ${t.due ? `<small class="muted">📅 ${esc(t.due)}</small>` : ''}
+                      ${t.due ? `<small class="muted mono">${esc(t.due)}${t.dueTime ? ' · ' + esc(fmtTaskTime(t.dueTime)) : ''}</small>` : (t.dueTime ? `<small class="muted mono">${esc(fmtTaskTime(t.dueTime))}</small>` : '')}
                     </div>
                   </div>
                   <div class="row gap-xs">
@@ -719,7 +731,8 @@ function renderTasksTab(box) {
           tag: $('#tTag', box).value.trim(),
           status: 'todo',
           priority: $('#tPrio', box).value,
-          due: $('#tDue', box).value
+          due: $('#tDue', box).value,
+          dueTime: $('#tTime', box)?.value || ''
         });
       } finally {
         form._submitting = false;
@@ -1688,7 +1701,7 @@ window.saveSharedNoteFromChat = async function saveSharedNoteFromChat(p) {
   }
   if (Array.isArray(p.checklist) && p.checklist.length) {
     p.checklist.forEach(it => {
-      parts.push(`<div class="zn-check-row ${it.done ? 'checked' : ''}"><span class="zn-check-cb" contenteditable="false">${it.done ? '✓' : ''}</span><span class="zn-check-txt">${esc(it.text || '')}</span></div>`);
+      parts.push(`<div class="zn-check-row ${it.done ? 'checked' : ''}"><span class="zn-check-cb" contenteditable="false" role="checkbox" aria-checked="${it.done ? 'true' : 'false'}">${it.done ? '✓' : ''}</span><span class="zn-check-text">${esc(it.text || '')}</span></div>`);
     });
   }
   if (Array.isArray(p.tables)) {
@@ -3235,29 +3248,94 @@ function openNoteModal(note, opts = {}) {
     }
   });
 
-  editor.addEventListener('keydown', e => {
-    if (e.key === 'Enter') {
-      const sel = window.getSelection();
-      const row = sel?.anchorNode?.nodeType === 3
-        ? sel.anchorNode.parentElement?.closest('.zn-check-row')
-        : sel?.anchorNode?.closest?.('.zn-check-row');
-      if (row) {
-        e.preventDefault();
-        const txtEl = row.querySelector('.zn-check-text');
-        if (!txtEl?.textContent.trim()) {
-          const p = document.createElement('div');
-          p.innerHTML = '<br>';
-          row.replaceWith(p);
-          const range = document.createRange();
-          range.selectNodeContents(p);
-          range.collapse(true);
-          sel.removeAllRanges();
-          sel.addRange(range);
-        } else {
-          insertChecklistBlock(row);
+  const getChecklistRowText = row => {
+    if (!row) return '';
+    const txtEl = row.querySelector('.zn-check-text, .zn-check-txt');
+    let text = (txtEl?.textContent || '').replace(/\u200B/g, '').trim();
+    if (!text) {
+      // Recover any text typed directly inside .zn-check-row outside .zn-check-text
+      const clone = row.cloneNode(true);
+      clone.querySelectorAll('.zn-check-cb').forEach(el => el.remove());
+      text = (clone.textContent || '').replace(/\u200B/g, '').trim();
+    }
+    return text;
+  };
+
+  let _lastChecklistEnterAt = 0;
+  const handleChecklistEnter = (e) => {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return false;
+    const anchor = sel.anchorNode;
+    const row = anchor?.nodeType === 3
+      ? anchor.parentElement?.closest('.zn-check-row')
+      : anchor?.closest?.('.zn-check-row');
+    if (!row) return false;
+
+    // Deduplicate keydown + beforeinput firing for the same keypress
+    const nowTs = Date.now();
+    if (nowTs - _lastChecklistEnterAt < 80) {
+      e.preventDefault();
+      return true;
+    }
+    _lastChecklistEnterAt = nowTs;
+    e.preventDefault();
+
+    let txtEl = row.querySelector('.zn-check-text, .zn-check-txt');
+    if (!txtEl) {
+      txtEl = document.createElement('span');
+      txtEl.className = 'zn-check-text';
+      row.appendChild(txtEl);
+    } else if (txtEl.classList.contains('zn-check-txt')) {
+      txtEl.classList.remove('zn-check-txt');
+      txtEl.classList.add('zn-check-text');
+    }
+
+    const rowText = getChecklistRowText(row);
+    const hasPrevChecklist = Boolean(row.previousElementSibling?.classList?.contains('zn-check-row'));
+
+    if (!rowText && hasPrevChecklist) {
+      // Standard exit: pressing Enter on a SECOND (empty) checklist item exits checklist cleanly
+      const p = document.createElement('p');
+      p.innerHTML = '<br>';
+      row.replaceWith(p);
+      const range = document.createRange();
+      range.selectNodeContents(p);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      userSelectedRange = range.cloneRange();
+    } else if (!rowText) {
+      // First/only checklist item is empty: NEVER delete it — keep the checklist item and add a sibling or keep caret inside!
+      insertChecklistBlock(row);
+    } else {
+      // Split text at caret position if user pressed Enter mid-line, otherwise create fresh checklist row below
+      let trailingText = '';
+      try {
+        const curRange = sel.getRangeAt(0);
+        if (txtEl.contains(curRange.endContainer)) {
+          const afterRange = document.createRange();
+          afterRange.setStart(curRange.endContainer, curRange.endOffset);
+          afterRange.setEnd(txtEl, txtEl.childNodes.length);
+          const frag = afterRange.extractContents();
+          trailingText = (frag.textContent || '').replace(/\u200B/g, '');
         }
-        pushSnapshot();
-      }
+      } catch {}
+      insertChecklistBlock(row, trailingText);
+    }
+    pushSnapshot();
+    updateCharMeta();
+    return true;
+  };
+
+  editor.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      handleChecklistEnter(e);
+    }
+  });
+
+  editor.addEventListener('beforeinput', e => {
+    if (e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak') {
+      handleChecklistEnter(e);
     }
   });
 
@@ -3326,33 +3404,49 @@ function openNoteModal(note, opts = {}) {
     updateCharMeta();
   };
 
-  const insertChecklistBlock = afterEl => {
+  const insertChecklistBlock = (afterEl, initialText = '') => {
     const row = document.createElement('div');
     row.className = 'zn-check-row';
-    row.innerHTML = `<span class="zn-check-cb" contenteditable="false" role="checkbox" aria-checked="false"></span><span class="zn-check-text" contenteditable="true"></span>`;
+    row.innerHTML = `<span class="zn-check-cb" contenteditable="false" role="checkbox" aria-checked="false"></span><span class="zn-check-text"></span>`;
+    const textSpan = row.querySelector('.zn-check-text');
+    if (initialText) {
+      textSpan.textContent = initialText;
+    } else {
+      // Zero-width space anchor guarantees Android WebView / Chromium keeps the caret inside .zn-check-text
+      textSpan.appendChild(document.createTextNode('\u200B'));
+    }
     if (afterEl && afterEl.parentNode) {
       afterEl.after(row);
     } else if (userSelectedRange && editor.contains(userSelectedRange.commonAncestorContainer)) {
       const anchorNode = userSelectedRange.commonAncestorContainer;
       const anchorEl = anchorNode.nodeType === 3 ? anchorNode.parentElement : anchorNode;
-      let topLine = anchorEl;
-      while (topLine && topLine !== editor && topLine.parentElement !== editor) {
-        topLine = topLine.parentElement;
-      }
-      if (topLine && topLine !== editor && topLine.parentElement === editor) {
-        if (!topLine.textContent.trim() && !topLine.querySelector('img,table,audio')) topLine.replaceWith(row);
-        else topLine.after(row);
+      const existingCheck = anchorEl?.closest?.('.zn-check-row');
+      if (existingCheck && existingCheck.parentElement === editor) {
+        existingCheck.after(row);
       } else {
-        editor.appendChild(row);
+        let topLine = anchorEl;
+        while (topLine && topLine !== editor && topLine.parentElement !== editor) {
+          topLine = topLine.parentElement;
+        }
+        if (topLine && topLine !== editor && topLine.parentElement === editor) {
+          if (!topLine.textContent.trim() && !topLine.querySelector('img,table,audio,.zn-check-cb')) topLine.replaceWith(row);
+          else topLine.after(row);
+        } else {
+          editor.appendChild(row);
+        }
       }
     } else {
       editor.appendChild(row);
     }
     editor.focus();
-    const textSpan = row.querySelector('.zn-check-text');
     const r = document.createRange();
-    r.selectNodeContents(textSpan);
-    r.collapse(true);
+    if (initialText) {
+      r.selectNodeContents(textSpan);
+      r.collapse(true);
+    } else {
+      r.setStart(textSpan.firstChild, 1);
+      r.collapse(true);
+    }
     const sel = window.getSelection();
     sel.removeAllRanges();
     sel.addRange(r);
@@ -4129,7 +4223,7 @@ function renderWhiteboardTab(box) {
 
   let tool = 'select'; // 'select' | 'pen' | 'hl' | 'line' | 'arrow' | 'rect' | 'circle' | 'graph' | 'sticky' | 'text' | 'erase'
   let eraseMode = 'pixel'; // 'pixel' | 'stroke'
-  let color = '#7c5cff';
+  let color = '#2563eb';
   let size = 4;
   let showGrid = true;
   let strokes = activeBoard?.strokes ? JSON.parse(JSON.stringify(activeBoard.strokes)) : [];
@@ -4143,7 +4237,7 @@ function renderWhiteboardTab(box) {
   let dragStart = { x: 0, y: 0 };
   let origBounds = null;
 
-  const colors = ['#7c5cff', '#ff5c8a', '#2ed3b7', '#ff9f43', '#4c8dff', '#ffffff', '#111322'];
+  const colors = ['#2563eb', '#171717', '#dc2626', '#16a34a', '#d97706', '#0d9488', '#ffffff'];
   const wbToolSvgs = {
     select: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l7 16 2.5-6.5L20 11 4 4z"/></svg>',
     pan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>',
@@ -4230,16 +4324,21 @@ function renderWhiteboardTab(box) {
 
         <div class="wb-canvas-box" id="wbCanvasBox">
           <div class="wb-canvas-scroll" id="wbCanvasScroll">
-            <div class="wb-canvas-stage grid-bg" id="wbCanvasStage">
-              <canvas id="wbCanvas"></canvas>
-              <div id="wbEraserRing" class="wb-eraser-ring hidden"></div>
-              <div id="wbOverlayLayer" class="wb-overlay-layer"></div>
+            <div class="wb-zoom-spacer" id="wbZoomSpacer">
+              <div class="wb-canvas-stage grid-bg" id="wbCanvasStage">
+                <canvas id="wbCanvas"></canvas>
+                <div id="wbEraserRing" class="wb-eraser-ring hidden"></div>
+                <div id="wbOverlayLayer" class="wb-overlay-layer"></div>
+              </div>
             </div>
           </div>
 
-          <button type="button" class="wb-scroll-space-btn" id="wbScrollSpaceBtn" title="Scroll down for more space">
-            <span>↓ More Space</span>
-          </button>
+          <div class="wb-zoom-pill" id="wbZoomPill" aria-label="Canvas Zoom Controls">
+            <button type="button" class="wb-zoom-btn" id="wbZoomOutBtn" title="Zoom out (Ctrl + Scroll)">−</button>
+            <button type="button" class="wb-zoom-val mono" id="wbZoomResetBtn" title="Reset zoom to 100%">100%</button>
+            <button type="button" class="wb-zoom-btn" id="wbZoomInBtn" title="Zoom in (Ctrl + Scroll)">+</button>
+            <button type="button" class="wb-zoom-fit" id="wbZoomFitBtn" title="Fit board to view">Fit</button>
+          </div>
 
           <!-- Microsoft Whiteboard Floating Bottom Pill Toolbar -->
           <div class="wb-ms-dock-wrap" id="wbToolsDock">
@@ -4320,30 +4419,59 @@ function renderWhiteboardTab(box) {
 
   const canvasBox = $('#wbCanvasBox', box);
   const canvasScroll = $('#wbCanvasScroll', box);
+  const zoomSpacer = $('#wbZoomSpacer', box);
   const canvasStage = $('#wbCanvasStage', box);
   const canvas = $('#wbCanvas', box);
   const eraserRing = $('#wbEraserRing', box);
   const overlayLayer = $('#wbOverlayLayer', box);
+  const zoomValBtn = $('#wbZoomResetBtn', box);
   const ctx = canvas.getContext('2d');
-  let viewW = 800;
+  let viewW = 2400;
   let viewH = 2200;
   let vpW = 800;
   let vpH = 500;
+  let extraStageW = 0;
   let extraStageH = 0;
+  let zoom = 1;
   let dpr = 1;
+  let spacePanHeld = false;
+
+  function applyZoomTransform(nextZoom, anchorClientX = null, anchorClientY = null) {
+    const prevZoom = zoom;
+    const clamped = Math.max(0.4, Math.min(3.0, Math.round(nextZoom * 100) / 100));
+    const scrollRect = canvasScroll.getBoundingClientRect();
+    const ax = anchorClientX !== null ? (anchorClientX - scrollRect.left) : (scrollRect.width / 2);
+    const ay = anchorClientY !== null ? (anchorClientY - scrollRect.top) : (scrollRect.height / 2);
+    const worldX = (canvasScroll.scrollLeft + ax) / prevZoom;
+    const worldY = (canvasScroll.scrollTop + ay) / prevZoom;
+
+    zoom = clamped;
+    canvasStage.style.transform = `scale(${zoom})`;
+    canvasStage.style.transformOrigin = '0 0';
+    if (zoomSpacer) {
+      zoomSpacer.style.width = `${Math.round(viewW * zoom)}px`;
+      zoomSpacer.style.height = `${Math.round(viewH * zoom)}px`;
+    }
+    canvasScroll.scrollLeft = Math.max(0, worldX * zoom - ax);
+    canvasScroll.scrollTop = Math.max(0, worldY * zoom - ay);
+    if (zoomValBtn) zoomValBtn.textContent = `${Math.round(zoom * 100)}%`;
+  }
 
   function resize() {
     const r = canvasScroll.getBoundingClientRect();
     vpW = Math.max(1, Math.round(r.width));
     vpH = Math.max(1, Math.round(r.height));
+    let maxStrokeX = 0;
     let maxStrokeY = 0;
     for (const st of strokes) {
       const b = getStrokeBounds(st);
+      if (b.x + b.w > maxStrokeX) maxStrokeX = b.x + b.w;
       if (b.y + b.h > maxStrokeY) maxStrokeY = b.y + b.h;
     }
+    const targetW = Math.max(vpW, 2000, Math.round(maxStrokeX + 500), extraStageW);
     const targetH = Math.max(2200, Math.round(vpH * 2.4), Math.round(maxStrokeY + 600), extraStageH);
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    viewW = vpW;
+    viewW = targetW;
     viewH = targetH;
     canvasStage.style.width = `${viewW}px`;
     canvasStage.style.height = `${viewH}px`;
@@ -4351,30 +4479,86 @@ function renderWhiteboardTab(box) {
     canvas.height = Math.round(viewH * dpr);
     canvas.style.width = `${viewW}px`;
     canvas.style.height = `${viewH}px`;
+    if (zoomSpacer) {
+      zoomSpacer.style.width = `${Math.round(viewW * zoom)}px`;
+      zoomSpacer.style.height = `${Math.round(viewH * zoom)}px`;
+    }
+    canvasStage.style.transform = `scale(${zoom})`;
+    canvasStage.style.transformOrigin = '0 0';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     redraw();
   }
 
-  function ensureStageSpace(yPos) {
+  function ensureStageSpace(xPos, yPos) {
+    let need = false;
     if (yPos > viewH - 360) {
       extraStageH = Math.max(extraStageH, Math.ceil(yPos + 750));
+      need = true;
+    }
+    if (xPos > viewW - 360) {
+      extraStageW = Math.max(extraStageW, Math.ceil(xPos + 750));
+      need = true;
+    }
+    if (need) {
       const savedTop = canvasScroll.scrollTop;
+      const savedLeft = canvasScroll.scrollLeft;
       resize();
       canvasScroll.scrollTop = savedTop;
+      canvasScroll.scrollLeft = savedLeft;
     }
   }
 
-  $('#wbScrollSpaceBtn', box)?.addEventListener('click', e => {
+  $('#wbZoomInBtn', box)?.addEventListener('click', e => {
     e.stopPropagation();
-    const nearBottom = (canvasScroll.scrollTop + canvasScroll.clientHeight) >= (viewH - 280);
-    if (nearBottom) {
-      extraStageH = Math.max(extraStageH, viewH + 900);
-      const savedTop = canvasScroll.scrollTop;
-      resize();
-      canvasScroll.scrollTop = savedTop;
-    }
-    canvasScroll.scrollBy({ top: Math.max(240, Math.round(vpH * 0.65)), behavior: 'smooth' });
+    applyZoomTransform(zoom + 0.15);
   });
+  $('#wbZoomOutBtn', box)?.addEventListener('click', e => {
+    e.stopPropagation();
+    applyZoomTransform(zoom - 0.15);
+  });
+  $('#wbZoomResetBtn', box)?.addEventListener('click', e => {
+    e.stopPropagation();
+    applyZoomTransform(1);
+  });
+  $('#wbZoomFitBtn', box)?.addEventListener('click', e => {
+    e.stopPropagation();
+    if (!strokes.length) {
+      applyZoomTransform(1);
+      canvasScroll.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
+      return;
+    }
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const st of strokes) {
+      const b = getStrokeBounds(st);
+      if (b.w <= 0 && b.h <= 0) continue;
+      if (b.x < minX) minX = b.x;
+      if (b.y < minY) minY = b.y;
+      if (b.x + b.w > maxX) maxX = b.x + b.w;
+      if (b.y + b.h > maxY) maxY = b.y + b.h;
+    }
+    if (!Number.isFinite(minX)) return applyZoomTransform(1);
+    const pad = 64;
+    const contentW = Math.max(120, (maxX - minX) + pad * 2);
+    const contentH = Math.max(120, (maxY - minY) + pad * 2);
+    const fitZ = Math.max(0.4, Math.min(1.5, Math.min(vpW / contentW, vpH / contentH)));
+    applyZoomTransform(fitZ);
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    canvasScroll.scrollTo({
+      left: Math.max(0, cx * zoom - vpW / 2),
+      top: Math.max(0, cy * zoom - vpH / 2),
+      behavior: 'smooth'
+    });
+  });
+
+  // Desktop Ctrl+Wheel / Trackpad pinch zoom + Shift+Wheel horizontal scroll
+  canvasScroll.addEventListener('wheel', e => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.1 : 0.91;
+      applyZoomTransform(zoom * factor, e.clientX, e.clientY);
+    }
+  }, { passive: false });
 
   // ---------------- Bounds & Hit Testing ----------------
   function getStrokeBounds(s) {
@@ -4823,9 +5007,24 @@ function renderWhiteboardTab(box) {
         c.closePath();
         c.fill();
       }
+    } else if (pts.length === 1) {
+      c.beginPath();
+      c.arc(pts[0].x, pts[0].y, Math.max(1, (s.size || 4) / 2), 0, Math.PI * 2);
+      c.fill();
     } else {
+      // Smooth Microsoft Whiteboard quadratic Bezier ink interpolation
       c.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
+      if (pts.length === 2) {
+        c.lineTo(pts[1].x, pts[1].y);
+      } else {
+        for (let i = 1; i < pts.length - 1; i++) {
+          const midX = (pts[i].x + pts[i + 1].x) / 2;
+          const midY = (pts[i].y + pts[i + 1].y) / 2;
+          c.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
+        }
+        const last = pts[pts.length - 1];
+        c.lineTo(last.x, last.y);
+      }
       c.stroke();
     }
     c.restore();
@@ -4855,7 +5054,11 @@ function renderWhiteboardTab(box) {
   };
   const pt = e => {
     const r = canvas.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+    return {
+      x: (e.clientX - r.left) / zoom,
+      y: (e.clientY - r.top) / zoom,
+      p: e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 0.5
+    };
   };
 
   // ---------------- Interactive Overlay Layer (Inline Editors & Controls) ----------------
@@ -5378,26 +5581,44 @@ function renderWhiteboardTab(box) {
 
   const activePointers = new Map();
   let panState = null;
+  let pinchState = null;
+
+  const getPinchMetrics = () => {
+    const ptsArr = Array.from(activePointers.values());
+    if (ptsArr.length < 2) return null;
+    const a = ptsArr[0], b = ptsArr[1];
+    return {
+      dist: Math.hypot(b.x - a.x, b.y - a.y),
+      cx: (a.x + b.x) / 2,
+      cy: (a.y + b.y) / 2
+    };
+  };
+
+  canvas.oncontextmenu = e => {
+    if (tool !== 'select') e.preventDefault();
+  };
 
   // Pointer Down
   canvas.onpointerdown = e => {
     window._wbPointerDown = true;
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-    // Two-finger pan gesture works from any tool without accidental strokes
+    // Two-finger pinch-to-zoom + pan works cleanly from ANY tool on mobile touch without stray strokes
     if (activePointers.size >= 2) {
-      if (cur && (!cur.pts || cur.pts.length <= 4)) {
+      if (cur && (!cur.pts || cur.pts.length <= 6)) {
         if (strokes[strokes.length - 1] === cur) strokes.pop();
         cur = null;
         redraw();
       }
-      dragMode = 'pan';
-      panState = { lastX: e.clientX, lastY: e.clientY };
+      const m = getPinchMetrics();
+      dragMode = 'pinch';
+      pinchState = m ? { startDist: Math.max(10, m.dist), startZoom: zoom, lastCx: m.cx, lastCy: m.cy } : null;
       return;
     }
 
-    // Dedicated Pan/Scroll tool
-    if (tool === 'pan') {
+    // Dedicated Pan/Scroll tool, Space+Drag, or Middle/Right mouse drag (Microsoft Whiteboard desktop pan)
+    if (tool === 'pan' || spacePanHeld || e.button === 1 || (e.button === 2 && e.pointerType === 'mouse')) {
+      e.preventDefault();
       dragMode = 'pan';
       panState = { lastX: e.clientX, lastY: e.clientY };
       canvas.style.cursor = 'grabbing';
@@ -5585,6 +5806,23 @@ function renderWhiteboardTab(box) {
     if (activePointers.has(e.pointerId)) {
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
+    if (dragMode === 'pinch' && activePointers.size >= 2 && pinchState) {
+      const m = getPinchMetrics();
+      if (m) {
+        const dx = m.cx - pinchState.lastCx;
+        const dy = m.cy - pinchState.lastCy;
+        pinchState.lastCx = m.cx;
+        pinchState.lastCy = m.cy;
+        canvasScroll.scrollLeft -= dx;
+        canvasScroll.scrollTop -= dy;
+        const ratio = m.dist / pinchState.startDist;
+        const targetZoom = pinchState.startZoom * ratio;
+        if (Math.abs(targetZoom - zoom) >= 0.015) {
+          applyZoomTransform(targetZoom, m.cx, m.cy);
+        }
+      }
+      return;
+    }
     if (dragMode === 'pan' && panState) {
       const dx = e.clientX - panState.lastX;
       const dy = e.clientY - panState.lastY;
@@ -5732,24 +5970,36 @@ function renderWhiteboardTab(box) {
       eraseStrokeAtPoint(p, size * 2.5);
       return;
     }
-    cur.pts.push(p);
-    ensureStageSpace(p.y);
-    redraw();
+    // Light distance filter (1.2px) avoids micro-jitter while keeping curves silky smooth
+    const prevPt = cur.pts[cur.pts.length - 1];
+    if (!prevPt || Math.hypot(p.x - prevPt.x, p.y - prevPt.y) >= 1.2 || cur.tool !== 'pen') {
+      cur.pts.push(p);
+      ensureStageSpace(p.x, p.y);
+      redraw();
+    }
   };
 
   // Pointer Up & Cancel
   const endPointer = e => {
-    window._wbPointerDown = false;
     if (e?.pointerId !== undefined) activePointers.delete(e.pointerId);
+    if (activePointers.size === 0) window._wbPointerDown = false;
+    if (dragMode === 'pinch') {
+      if (activePointers.size < 2) {
+        pinchState = null;
+        dragMode = null;
+      }
+      return;
+    }
     if (dragMode === 'pan') {
       panState = null;
       dragMode = null;
-      canvas.style.cursor = tool === 'pan' ? 'grab' : 'default';
+      canvas.style.cursor = (tool === 'pan' || spacePanHeld) ? 'grab' : 'default';
       return;
     }
     cur = null;
     dragMode = null;
     panState = null;
+    pinchState = null;
     origBounds = null;
     updateOverlay();
   };
@@ -5772,16 +6022,51 @@ function renderWhiteboardTab(box) {
     if (ti) { ti.focus(); return; }
   };
 
-  // Delete key deletes selected item
-  window.addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  // Consolidated Whiteboard keyboard handler (cleanly replaced on re-render so listeners never leak)
+  if (window._wbKeyDownFn) window.removeEventListener('keydown', window._wbKeyDownFn);
+  if (window._wbKeyUpFn) window.removeEventListener('keyup', window._wbKeyUpFn);
+  window._wbKeyDownFn = e => {
+    if (wsTab !== 'board') return;
+    if (e.target.matches('input, textarea, select') || e.target.isContentEditable) return;
+    if (e.code === 'Space' && !spacePanHeld) {
+      e.preventDefault();
+      spacePanHeld = true;
+      canvas.style.cursor = 'grab';
+      return;
+    }
     if ((e.key === 'Delete' || e.key === 'Backspace') && selectedIdx >= 0) {
       strokes.splice(selectedIdx, 1);
       selectedIdx = -1;
       updateOverlay();
       redraw();
+      return;
     }
-  });
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) $('#wbRedo', box)?.click();
+      else $('#wbUndo', box)?.click();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+      e.preventDefault();
+      $('#wbRedo', box)?.click();
+    } else if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '+')) {
+      e.preventDefault();
+      applyZoomTransform(zoom + 0.15);
+    } else if ((e.ctrlKey || e.metaKey) && e.key === '-') {
+      e.preventDefault();
+      applyZoomTransform(zoom - 0.15);
+    } else if ((e.ctrlKey || e.metaKey) && e.key === '0') {
+      e.preventDefault();
+      applyZoomTransform(1);
+    }
+  };
+  window._wbKeyUpFn = e => {
+    if (e.code === 'Space' && spacePanHeld) {
+      spacePanHeld = false;
+      canvas.style.cursor = tool === 'pan' ? 'grab' : (tool === 'select' ? 'default' : 'crosshair');
+    }
+  };
+  window.addEventListener('keydown', window._wbKeyDownFn);
+  window.addEventListener('keyup', window._wbKeyUpFn);
 
   $('#wbDelSelBtn', box).onclick = () => {
     if (selectedIdx >= 0) {
@@ -5875,22 +6160,7 @@ function renderWhiteboardTab(box) {
     redraw();
   };
 
-  const onWbKey = e => {
-    if (e.target.matches('input, textarea, select')) return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-      if (e.shiftKey) {
-        e.preventDefault();
-        $('#wbRedo', box)?.click();
-      } else {
-        e.preventDefault();
-        $('#wbUndo', box)?.click();
-      }
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
-      e.preventDefault();
-      $('#wbRedo', box)?.click();
-    }
-  };
-  window.addEventListener('keydown', onWbKey);
+  // (Undo/Redo/Zoom/Space-pan shortcuts handled cleanly by window._wbKeyDownFn above)
   $('#wbExport', box).onclick = () => {
     const outCanvas = document.createElement('canvas');
     outCanvas.width = canvas.width;
@@ -5999,13 +6269,14 @@ function buildUpcomingWorkspaceAlerts() {
         });
       }
     } else if (item.type === 'task' && prefs.notifyTasks !== false && item.status !== 'done' && /^\d{4}-\d{2}-\d{2}$/.test(item.due || '')) {
-      const dueMs = new Date(`${item.due}T09:00:00`).getTime();
+      const taskHm = /^\d{2}:\d{2}$/.test(item.dueTime || '') ? item.dueTime : '09:00';
+      const dueMs = new Date(`${item.due}T${taskHm}:00`).getTime();
       if (Number.isFinite(dueMs) && dueMs > nowMs - 90000 && dueMs <= maxAheadMs) {
         upcoming.push({
-          key: `task:${item.id}:${item.due}`,
+          key: `task:${item.id}:${item.due}:${taskHm}`,
           atMs: Math.max(nowMs + 2000, dueMs),
           category: 'task',
-          title: 'Task Due Today',
+          title: item.dueTime ? `Task Due (${fmtTaskTime(item.dueTime)})` : 'Task Due Today',
           body: `${item.title || 'Task'} (${item.priority || 'medium'} priority)`,
           tag: `ws-task-${item.id}`
         });

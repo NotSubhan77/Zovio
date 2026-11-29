@@ -388,17 +388,31 @@ async function openStartInstantCallModal() {
     </div>
   `, box => {
     hydrateIcons(box);
+    const generateClientMeetingCode = () => {
+      const alpha = 'abcdefghijkmnpqrstuvwxyz';
+      const bytes = new Uint8Array(10);
+      if (window.crypto?.getRandomValues) window.crypto.getRandomValues(bytes);
+      else for (let i = 0; i < 10; i++) bytes[i] = Math.floor(Math.random() * 256);
+      const chars = Array.from(bytes, b => alpha[b % alpha.length]).join('');
+      return `${chars.slice(0, 3)}-${chars.slice(3, 7)}-${chars.slice(7)}`;
+    };
     const launch = (withVideo) => {
       const title = $('#instantCallTitleIn', box)?.value.trim() || `${S.user?.name || 'Zovio'}'s Call`;
-      const pendingCode = `call-${Math.random().toString(36).slice(2, 6)}-${Math.random().toString(36).slice(2, 6)}`;
+      const pendingCode = generateClientMeetingCode();
       closeModal();
-      const meetingPromise = api('/api/meetings', { method: 'POST', body: { code: pendingCode, title } }).then(m => {
+      const meetingPromise = api('/api/meetings', {
+        method: 'POST',
+        body: { code: pendingCode, title, mode: withVideo ? 'video' : 'audio' }
+      }).then(m => {
         const idx = S.meetings.findIndex(x => x.id === m.id || x.code === m.code);
         if (idx >= 0) S.meetings[idx] = m; else S.meetings.unshift(m);
         renderMeetingsView();
         return m;
       });
-      enterMeetingRoom({ code: pendingCode, title }, { initialAudio: false, initialVideo: false, meetingPromise });
+      enterMeetingRoom(
+        { code: pendingCode, title, callMode: withVideo ? 'video' : 'audio' },
+        { initialAudio: true, initialVideo: Boolean(withVideo), meetingPromise }
+      );
       meetingPromise.catch(e => {
         toast(e.message || 'Could not start call', 'err');
         if (activeRoom?.code === pendingCode) leaveMeetingRoom();
@@ -424,16 +438,40 @@ function openJoinCallModal() {
     hydrateIcons(box);
     const codeIn = $('#joinCodeIn', box);
     const joinBtn = $('#joinCodeBtn', box);
+    const cleanJoinCode = (input) => {
+      let s = String(input || '').trim();
+      if (!s) return '';
+      try {
+        if (/^https?:\/\//i.test(s)) {
+          const u = new URL(s);
+          const q = u.searchParams.get('join') || u.searchParams.get('code') || u.searchParams.get('meet');
+          if (q) s = q;
+          else if (/meet\//i.test(u.hash)) s = u.hash.split(/meet\//i).pop();
+          else if (/\/meet\//i.test(u.pathname)) s = u.pathname.split(/\/meet\//i).pop();
+        }
+      } catch {}
+      s = s.replace(/^meet\//i, '').trim().toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
+      const flat = s.replace(/-/g, '');
+      if (/^[a-z]{10}$/.test(flat)) return `${flat.slice(0, 3)}-${flat.slice(3, 7)}-${flat.slice(7)}`;
+      return s;
+    };
     const doJoin = async () => {
-      const rawVal = codeIn.value.trim();
-      if (!rawVal) return;
+      const cleaned = cleanJoinCode(codeIn.value);
+      if (!cleaned || cleaned.replace(/-/g, '').length < 4) {
+        return toast('Enter a valid room code (e.g. abc-defg-hij)', 'err');
+      }
       joinBtn.disabled = true;
       joinBtn.innerHTML = `<span class="spinner" style="width:14px;height:14px;border-width:2px;display:inline-block"></span> <span>Joining…</span>`;
       try {
-        const m = await api(`/api/meetings/code/${encodeURIComponent(rawVal)}`);
+        const m = await api(`/api/meetings/code/${encodeURIComponent(cleaned)}`);
+        if (m?.code) {
+          const idx = S.meetings.findIndex(x => x.id === m.id || x.code === m.code);
+          if (idx >= 0) S.meetings[idx] = m; else S.meetings.unshift(m);
+          renderMeetingsView();
+        }
         closeModal();
         if (typeof openPreJoinModal === 'function') openPreJoinModal(m);
-        else enterMeetingRoom(m, { initialAudio: false, initialVideo: false });
+        else enterMeetingRoom(m, { initialAudio: true, initialVideo: false });
       } catch (e) {
         toast(e.message || 'Unable to join call', 'err');
         joinBtn.disabled = !codeIn.value.trim();
@@ -2048,6 +2086,11 @@ function enterMeetingRoom(m, opts = {}) {
         try { activeRoom.screenStream.getTracks().forEach(t => { t.enabled = false; t.stop(); }); } catch {}
         activeRoom.screenStream = null;
       }
+      // Enforce 720p 30fps cap for Free users; unlock 1080p 60fps for Zovio Plus / Pro
+      if (!window.isZovioPro?.()) {
+        targetRes = Math.min(targetRes || 720, 720);
+        targetFps = Math.min(targetFps || 30, 30);
+      }
       const width = targetRes === 1080 ? 1920 : 1280;
       const height = targetRes === 1080 ? 1080 : 720;
       let disp = null;
@@ -2264,7 +2307,7 @@ function enterMeetingRoom(m, opts = {}) {
             <div class="row gap-xs align-center">
               <span class="muted xs" style="font-weight:700">Quality:</span>
               <button type="button" class="chip active sc-fps-opt" data-fps="30" data-res="720">720p 30fps</button>
-              <button type="button" class="chip sc-fps-opt" data-fps="60" data-res="1080">1080p 60fps ⚡</button>
+              <button type="button" class="chip sc-fps-opt ${window.isZovioPro?.() ? '' : 'is-pro-locked'}" data-fps="60" data-res="1080" data-pro-req="1">1080p 60fps${window.isZovioPro?.() ? '' : ' · Pro'}</button>
             </div>
             <label class="dc-audio-toggle" title="Enable when sharing video or music so desktop sound streams with your screen">
               <input type="checkbox" id="discordScAudio" class="dc-audio-cb">
@@ -2336,6 +2379,11 @@ function enterMeetingRoom(m, opts = {}) {
 
     modal.querySelectorAll('.sc-fps-opt').forEach(btn => {
       btn.onclick = () => {
+        if (btn.dataset.proReq === '1' && !window.isZovioPro?.()) {
+          toast('1080p 60fps screen sharing requires Zovio Plus or Pro');
+          window.openStoragePlansModal?.('plus');
+          return;
+        }
         modal.querySelectorAll('.sc-fps-opt').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         chosenFps = parseInt(btn.dataset.fps, 10) || 30;
