@@ -111,19 +111,19 @@ export default {
     }
 
     // 1c. Direct App Installer Downloads (`/download/Zovio.apk` from Pages Edge CDN, `/download/Zovio_Setup.exe` from GitHub Raw)
-    if (url.pathname === "/download/Zovio.apk" && request.method === "GET") {
-      const apkReq = new Request(new URL("/downloads/Zovio.apk", url.origin).toString(), { method: "GET" });
+    if (url.pathname === "/download/Zovio.apk" && (request.method === "GET" || request.method === "HEAD")) {
+      const apkReq = new Request(new URL("/downloads/Zovio.apk", url.origin).toString(), { method: request.method });
       const apkRes = await env.ASSETS.fetch(apkReq);
       if (apkRes && apkRes.ok) {
         const hdrs = new Headers(apkRes.headers);
         hdrs.set("Content-Type", "application/vnd.android.package-archive");
         hdrs.set("Content-Disposition", 'attachment; filename="Zovio.apk"');
         hdrs.set("Cache-Control", "public, max-age=300");
-        return new Response(apkRes.body, { status: 200, headers: hdrs });
+        return new Response(request.method === "HEAD" ? null : apkRes.body, { status: 200, headers: hdrs });
       }
       return Response.redirect("https://raw.githubusercontent.com/NotSubhan77/Zovio/main/public/downloads/Zovio.apk", 302);
     }
-    if (url.pathname === "/download/Zovio_Setup.exe" && request.method === "GET") {
+    if (url.pathname === "/download/Zovio_Setup.exe" && (request.method === "GET" || request.method === "HEAD")) {
       return Response.redirect("https://raw.githubusercontent.com/NotSubhan77/Zovio/main/public/downloads/Zovio_Setup.exe", 302);
     }
 
