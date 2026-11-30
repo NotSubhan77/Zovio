@@ -13,7 +13,7 @@
  */
 import { DurableObject } from "cloudflare:workers";
 
-const APP_VERSION = "1.1.36";
+const APP_VERSION = "1.1.37";
 const DEFAULT_RAZORPAY_TEST_KEY_ID = "rzp_test_TzXvVUr1oeHz60";
 const PAYMENT_ID_RE = /^pay_[A-Za-z0-9]{10,24}$/;
 const ORDER_ID_RE = /^order_[A-Za-z0-9]{10,24}$/;
@@ -1019,6 +1019,200 @@ export class ZovioRealtimeHub extends DurableObject {
           liveCounts[c] = this.listDocs(c).length;
         }
         return json({ ok: true, migration: res, liveCounts }, 200, origin);
+      }
+
+      // ---- Public QR Code & Deep-Link Landing Pages (`/u/:username`, `/c/:handle`, `/meet/:code`) ----
+      const deepMatch = method === "GET" ? path.match(/^\/(u|c|meet)\/([^/?#]+)\/?$/i) : null;
+      if (deepMatch) {
+        const kind = deepMatch[1].toLowerCase();
+        const rawTarget = decodeURIComponent(deepMatch[2]).trim().replace(/^@+/, "");
+        const escHtml = (s) => String(s || "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+        const ua = request.headers.get("User-Agent") || "";
+        const isAndroid = /Android/i.test(ua);
+
+        let title = "Zovio";
+        let subtitle = "";
+        let bioText = "";
+        let avatarHtml = `<div class="ava-fallback">Z</div>`;
+        let ctaLabel = "Open in Zovio";
+        let deepPath = `${kind}/${encodeURIComponent(rawTarget)}`;
+        let found = true;
+
+        if (kind === "u") {
+          const targetUser = this.findOneDoc("users", (u) => String(u.username || "").toLowerCase() === rawTarget.toLowerCase());
+          if (targetUser) {
+            const pub = this.publicUser(targetUser);
+            title = pub.name || `@${pub.username}`;
+            subtitle = `@${pub.username}`;
+            bioText = pub.bio || "Hey there! I am on Zovio.";
+            ctaLabel = `Message @${pub.username} on Zovio`;
+            deepPath = `u/${encodeURIComponent(pub.username)}`;
+            if (pub.avatar && (pub.avatar.startsWith("data:image/") || pub.avatar.startsWith("https://"))) {
+              avatarHtml = `<img class="ava-img" src="${escHtml(pub.avatar)}" alt="${escHtml(title)}">`;
+            } else {
+              const initials = String(title).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "Z";
+              avatarHtml = `<div class="ava-fallback" style="background:${escHtml(pub.avatarColor || "#2563eb")}">${escHtml(initials)}</div>`;
+            }
+          } else {
+            found = false;
+            title = `@${rawTarget}`;
+            subtitle = "Profile not found";
+            bioText = "Check the username or ask them to share a fresh Zovio QR code.";
+            ctaLabel = "Open Zovio";
+          }
+        } else if (kind === "c") {
+          const ch = this.findOneDoc("chats", (c) => c.type === "channel" && String(c.handle || "").toLowerCase() === rawTarget.toLowerCase());
+          if (ch) {
+            title = ch.name || `@${ch.handle}`;
+            subtitle = `ZovioCast · @${ch.handle}`;
+            bioText = ch.description || "Follow this broadcast channel on Zovio.";
+            ctaLabel = "Open ZovioCast in Zovio";
+            deepPath = `c/${encodeURIComponent(ch.handle)}`;
+            if (ch.avatar && (ch.avatar.startsWith("data:image/") || ch.avatar.startsWith("https://"))) {
+              avatarHtml = `<img class="ava-img" src="${escHtml(ch.avatar)}" alt="${escHtml(title)}">`;
+            } else {
+              avatarHtml = `<div class="ava-fallback" style="background:${escHtml(ch.avatarColor || "#2563eb")}">${escHtml((title[0] || "C").toUpperCase())}</div>`;
+            }
+          } else {
+            found = false;
+            title = `@${rawTarget}`;
+            subtitle = "ZovioCast not found";
+            bioText = "This broadcast channel link may have changed or been removed.";
+          }
+        } else {
+          title = "Zovio Call Invite";
+          subtitle = `Room ${rawTarget}`;
+          bioText = "Join this end-to-end encrypted voice or video call in the Zovio app.";
+          ctaLabel = "Join Call in Zovio";
+        }
+
+        const customScheme = `zovio://${deepPath}`;
+        const androidIntent = `intent://${deepPath}#Intent;scheme=zovio;package=app.zovio.mobile;end`;
+        const openHref = isAndroid ? androidIntent : customScheme;
+
+        const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>${escHtml(title)} — Zovio</title>
+  <meta property="og:title" content="${escHtml(title)} — Zovio">
+  <meta property="og:description" content="${escHtml(bioText)}">
+  <link rel="icon" type="image/png" href="/logo-64.png">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100dvh;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #f1f5f9;
+      background:
+        radial-gradient(600px circle at 15% 12%, rgba(59, 130, 246, 0.22), transparent 62%),
+        radial-gradient(520px circle at 85% 85%, rgba(16, 185, 129, 0.12), transparent 64%),
+        #0b0e16;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 400px;
+      background: rgba(17, 22, 34, 0.86);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 22px;
+      padding: 32px 24px 24px;
+      text-align: center;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 22px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+    .brand img { border-radius: 7px; }
+    .ava-wrap {
+      width: 84px;
+      height: 84px;
+      margin: 0 auto 14px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      display: grid;
+      place-items: center;
+    }
+    .ava-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .ava-fallback {
+      width: 100%; height: 100%;
+      display: grid; place-items: center;
+      font-size: 28px; font-weight: 700; color: #fff;
+    }
+    h1 { font-size: 21px; font-weight: 700; color: #f8fafc; margin-bottom: 4px; }
+    .sub { font-size: 13.5px; font-weight: 600; color: #60a5fa; margin-bottom: 12px; }
+    .bio { font-size: 13.5px; color: #94a3b8; line-height: 1.5; margin-bottom: 24px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 46px;
+      padding: 0 18px;
+      border-radius: 12px;
+      font-size: 14.5px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: opacity 140ms ease;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn-primary { background: #2563eb; color: #ffffff; margin-bottom: 10px; }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #e2e8f0;
+      font-size: 13.5px;
+      min-height: 42px;
+    }
+    .dl-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .foot { margin-top: 20px; font-size: 12px; color: #64748b; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand"><img src="/logo-64.png" width="22" height="22" alt="Zovio"><span>Zovio</span></div>
+    <div class="ava-wrap">${avatarHtml}</div>
+    <h1>${escHtml(title)}</h1>
+    <div class="sub">${escHtml(subtitle)}</div>
+    <p class="bio">${escHtml(bioText)}</p>
+    <a class="btn btn-primary" id="openAppBtn" href="${escHtml(openHref)}">${escHtml(ctaLabel)}</a>
+    <div class="dl-row">
+      <a class="btn btn-secondary" href="/download/Zovio.apk" download="Zovio.apk">Android APK</a>
+      <a class="btn btn-secondary" href="/download/Zovio_Setup.exe" download="Zovio_Setup.exe">Windows EXE</a>
+    </div>
+    <p class="foot">End-to-End Encrypted Messaging &amp; Workspace</p>
+  </main>
+  ${found ? `<script>
+    if (!/Android/i.test(navigator.userAgent || '')) {
+      setTimeout(function () { try { window.location.href = ${JSON.stringify(customScheme)}; } catch (_) {} }, 350);
+    }
+  </script>` : ""}
+</body>
+</html>`;
+
+        return new Response(html, {
+          status: found ? 200 : 404,
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+          },
+        });
       }
 
       // ---- Health, Version, Config ----
@@ -2514,8 +2708,14 @@ export default {
       }));
     }
 
-    // Route all API calls & WebSocket upgrades to the persistent SQLite Durable Object
-    if (isWs || url.pathname.startsWith("/api/")) {
+    // Route API calls, WebSocket upgrades, and public QR/share deep-link pages to the SQLite Durable Object
+    if (
+      isWs ||
+      url.pathname.startsWith("/api/") ||
+      url.pathname.startsWith("/u/") ||
+      url.pathname.startsWith("/c/") ||
+      url.pathname.startsWith("/meet/")
+    ) {
       const stub = env.ZOVIO_HUB.getByName("zovio-primary-v1");
       return stub.fetch(request);
     }

@@ -6779,26 +6779,37 @@ function renderMsgBody(c, m) {
         if (vid === S.user?.id) return S.user;
         return S.users.get(vid) || { id: vid, name: 'Member', username: '' };
       };
-      return `<div class="poll-card">
-        <div class="card-kicker inline-ico-pill">${icon('poll')} <span>${m.pollMulti ? 'Multiple choice poll' : 'Poll'} · ${total} vote${total === 1 ? '' : 's'}</span></div>
-        <div class="card-title">${esc(p.question)}</div>
-        ${opts.map((opt, idx) => {
-          const v = Array.isArray(votes[idx]) ? votes[idx] : [];
-          const pct = total ? Math.round((v.length / total) * 100) : 0;
-          const mine = v.includes(S.user?.id);
-          const voters = v.map(resolveVoter);
-          const voterAvatars = voters.slice(0, 4).map(u => `<span class="poll-voter-av" title="${esc(u.name || 'User')}">${avatarHTML(u, 'xs')}</span>`).join('');
-          const voterNames = voters.map(u => (u.id === S.user?.id ? 'You' : (u.name || u.username || 'User').split(' ')[0])).slice(0, 3).join(', ') + (voters.length > 3 ? ` +${voters.length - 3}` : '');
-          return `<div class="poll-opt ${mine ? 'voted' : ''}" data-vote="${idx}" data-mid="${m.id}">
-            <div class="poll-bar" style="width:${pct}%"></div>
-            <div class="poll-opt-row">
-              <span class="poll-opt-label">${mine ? '<span class="poll-opt-chk">✓</span> ' : ''}${esc(opt)}</span>
-              <span class="poll-opt-stat">${pct}% (${v.length})</span>
-            </div>
-            ${voters.length ? `<div class="poll-voters-mini"><div class="poll-voters-stack">${voterAvatars}</div><span class="poll-voters-names">${esc(voterNames)}</span></div>` : ''}
-          </div>`;
-        }).join('')}
-        ${total > 0 ? `<button type="button" class="poll-view-votes-btn" data-pollvotes="${m.id}">View votes (${total})</button>` : ''}
+      return `<div class="poll-card poll-card-modern">
+        <div class="poll-head">
+          <div class="card-kicker inline-ico-pill">${icon('poll')} <span>${m.pollMulti ? 'Multiple choice poll' : 'Poll'}</span></div>
+          <span class="poll-total-pill">${total} vote${total === 1 ? '' : 's'}</span>
+        </div>
+        <div class="poll-question">${esc(p.question)}</div>
+        <div class="poll-opts-list">
+          ${opts.map((opt, idx) => {
+            const v = Array.isArray(votes[idx]) ? votes[idx] : [];
+            const pct = total ? Math.round((v.length / total) * 100) : 0;
+            const mine = v.includes(S.user?.id);
+            const voters = v.map(resolveVoter);
+            const voterAvatars = voters.slice(0, 3).map(u => `<span class="poll-voter-av" title="${esc(u.name || 'User')}">${avatarHTML(u, 'xs')}</span>`).join('');
+            const voterNames = voters.map(u => (u.id === S.user?.id ? 'You' : (u.name || u.username || 'User').split(' ')[0])).slice(0, 2).join(', ') + (voters.length > 2 ? ` +${voters.length - 2}` : '');
+            return `<div class="poll-opt poll-opt-modern ${mine ? 'voted' : ''}" data-vote="${idx}" data-mid="${m.id}">
+              <div class="poll-opt-top">
+                <span class="poll-radio ${mine ? 'is-checked' : ''}" aria-hidden="true">${mine ? '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' : ''}</span>
+                <span class="poll-opt-label">${esc(opt)}</span>
+                <div class="poll-opt-right">
+                  ${voters.length ? `<div class="poll-voters-stack">${voterAvatars}</div>` : ''}
+                  <span class="poll-opt-count">${v.length}</span>
+                </div>
+              </div>
+              <div class="poll-track">
+                <div class="poll-track-fill" style="width:${pct}%"></div>
+              </div>
+              ${voters.length ? `<div class="poll-opt-meta"><span class="poll-voters-names">${esc(voterNames)}</span><span class="poll-opt-pct">${pct}%</span></div>` : ''}
+            </div>`;
+          }).join('')}
+        </div>
+        ${total > 0 ? `<button type="button" class="poll-view-votes-btn" data-pollvotes="${m.id}">View votes</button>` : ''}
       </div>`;
     }
 
