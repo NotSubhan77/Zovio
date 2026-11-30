@@ -454,26 +454,11 @@
         return;
       }
 
-      // Auto-launch Google's account chooser immediately via signInWithRedirect (0 extra button clicks!)
-      // Guarded once per sessionId so browsers that block 3P cookies never loop and fall back cleanly to popup.
-      let alreadyAutoRedirected = false;
-      try { alreadyAutoRedirected = sessionStorage.getItem(redirGuardKey) === '1'; } catch (_) {}
-      if (!alreadyAutoRedirected) {
-        try { sessionStorage.setItem(redirGuardKey, '1'); } catch (_) {}
-        loginBtn.style.display = 'none';
-        setStatus('Opening Google account chooser…', 'loading');
-        try {
-          const provider = buildGoogleProvider();
-          await firebase.auth().signInWithRedirect(provider);
-          return;
-        } catch (autoErr) {
-          console.warn('[auth] Auto-redirect fallback to popup button:', autoErr);
-        }
-      }
-
-      // Fallback button if redirect returned without session (e.g. strict 3P cookie blocking) or user cancelled
+      // Cross-origin Chrome 115+ partitions storage on signInWithRedirect (which discards the first pick
+      // and forces a second login). Show the direct popup button immediately so you only sign in ONCE,
+      // then Zovio automatically brings itself back to the foreground.
       loginBtn.style.display = 'inline-flex';
-      setStatus('Tap "Continue with Google" above to choose your account', 'loading');
+      statusBadge.style.display = 'none';
     });
   </script>
 </body>

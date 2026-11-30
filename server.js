@@ -1263,7 +1263,7 @@ app.delete('/api/device-link/devices/:id', auth, wrap(async (req, res) => {
   res.json({ ok: true, linkedDevices: next });
 }));
 
-const CURRENT_APP_VERSION = process.env.APP_VERSION || '1.1.34';
+const CURRENT_APP_VERSION = process.env.APP_VERSION || '1.1.35';
 
 function computeAppBuildHash() {
   try {
@@ -1288,7 +1288,7 @@ function computeAppBuildHash() {
     }
     return h.digest('hex').slice(0, 12);
   } catch {
-    return 'zovio-v1.1.34';
+    return 'zovio-v1.1.35';
   }
 }
 

@@ -29135,11 +29135,13 @@ select.zsel-native-hidden {
   overflow-x: hidden;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-right: 4px;
+  gap: 10px;
+  padding: 2px 4px 12px 0;
   -webkit-overflow-scrolling: touch;
 }
 .call-contacts-scroll-list .call-contact-row {
+  flex-shrink: 0 !important;
+  min-height: 58px !important;
   margin-bottom: 0 !important;
   width: 100%;
   box-sizing: border-box;
@@ -29148,5 +29150,52 @@ select.zsel-native-hidden {
 @media (max-width: 720px) {
   .modal-back .modal:has(.call-contacts-modal-shell) > #modalBody {
     padding: 14px 14px 18px !important;
+  }
+}
+
+/* ==========================================================================
+   v1.1.35 — Account Email Overflow Clip + Seamless Top Gradient on Chats/Casts
+   ========================================================================== */
+.account-hero-card-row {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.account-hero-ident {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0 !important;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.account-hero-meta {
+  flex: 1 1 0 !important;
+  width: 0;
+  min-width: 0 !important;
+  max-width: 100%;
+  overflow: hidden;
+}
+.account-hero-meta strong,
+.account-hero-meta span {
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Make ZovioChats & ZovioCasts top header seamlessly show the top ambient gradient like ZovioStatus */
+.list-pane > .pane-head {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom-color: transparent !important;
+}
+@media (max-width: 900px) {
+  .list-pane {
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 }
