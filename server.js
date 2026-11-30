@@ -1263,7 +1263,7 @@ app.delete('/api/device-link/devices/:id', auth, wrap(async (req, res) => {
   res.json({ ok: true, linkedDevices: next });
 }));
 
-const CURRENT_APP_VERSION = process.env.APP_VERSION || '1.1.35';
+const CURRENT_APP_VERSION = process.env.APP_VERSION || '1.1.36';
 
 function computeAppBuildHash() {
   try {
@@ -1288,7 +1288,7 @@ function computeAppBuildHash() {
     }
     return h.digest('hex').slice(0, 12);
   } catch {
-    return 'zovio-v1.1.35';
+    return 'zovio-v1.1.36';
   }
 }
 
@@ -1937,7 +1937,7 @@ app.post('/api/auth/google/firebase', wrap(async (req, res) => {
     username: finalUsername,
     name: String(name || cleanEmail.split('@')[0]).trim().slice(0, 64),
     phone: '',
-    bio: 'Hey there! I am on Fireupp.',
+    bio: 'Hey there! I am on Zovio.',
     avatar: avatar || null,
     avatarColor: colorFor(finalUsername),
     kdfSalt: fallbackKdf,
@@ -2028,7 +2028,7 @@ app.post('/api/auth/signup-email', wrap(async (req, res) => {
     username: finalUsername,
     name: cleanName.slice(0, 64),
     phone: '',
-    bio: 'Hey there! I am on Fireupp.',
+    bio: 'Hey there! I am on Zovio.',
     avatar: null,
     avatarColor: colorFor(finalUsername),
     kdfSalt,
@@ -2171,7 +2171,7 @@ app.post('/api/auth/email', wrap(async (req, res) => {
     username: finalUsername,
     name: String(name || finalUsername).trim().slice(0, 64),
     phone: rawPhone,
-    bio: 'Hey there! I am on Fireupp.',
+    bio: 'Hey there! I am on Zovio.',
     avatar: null,
     avatarColor: colorFor(finalUsername),
     kdfSalt,
@@ -2231,7 +2231,7 @@ app.post('/api/auth/firebase-phone', wrap(async (req, res) => {
     username: finalUsername,
     name: String(name || `User ${cleanPhone.slice(-4)}`).trim().slice(0, 64),
     phone: rawPhone,
-    bio: 'Hey there! I am on Fireupp.',
+    bio: 'Hey there! I am on Zovio.',
     avatar: null,
     avatarColor: colorFor(finalUsername),
     kdfSalt,
@@ -2313,7 +2313,7 @@ app.post('/api/auth/google', wrap(async (req, res) => {
     customUsernameSet: false, // Flag to prompt first-time user to customize their @username
     name: String(name || cleanEmail.split('@')[0]).trim().slice(0, 64),
     phone: rawPhone,
-    bio: 'Hey there! I am on Fireupp.',
+    bio: 'Hey there! I am on Zovio.',
     avatar: null, // Do not use Google external photo; use classic colorful initials avatar for non-profile users
     avatarColor: colorFor(finalUsername),
     kdfSalt,
@@ -2350,7 +2350,7 @@ app.post('/api/auth/register', authLimiter, wrap(async (req, res) => {
   const salt = crypto.randomBytes(16).toString('hex');
   const u = store.insert('users', {
     email: cleanEmail, emailVerified: true, username: clean, name: String(name).trim().slice(0, 64),
-    bio: String(bio || 'Hey there! I am on Fireupp.').slice(0, 300), avatar: avatar || null,
+    bio: String(bio || 'Hey there! I am on Zovio.').slice(0, 300), avatar: avatar || null,
     avatarColor: colorFor(clean), kdfSalt, authSalt: salt, authHash: hashAuth(authKey, salt),
     publicKey, wrappedPrivateKey, wrappedVaultKey, createdAt: now(), lastSeen: now()
   }, 'u');

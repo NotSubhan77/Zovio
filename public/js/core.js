@@ -3129,7 +3129,7 @@ function connectWS() {
           }
           if (prevHash && prevHash !== msg.buildHash) {
             showInAppUpdatePrompt({
-              version: msg.version || '1.1.35',
+              version: msg.version || '1.1.36',
               buildHash: msg.buildHash,
               downloadUrl: window.location.origin + '/download/Zovio_Setup.exe?v=' + msg.buildHash
             });
@@ -3634,7 +3634,7 @@ const SETTINGS_FEATURE_INDEX = [
   { id: 'wifisync', title: 'Same-WiFi Phone ↔ PC Sync', desc: 'Automatically transfer local chats & media from phone to PC on same Wi-Fi', tab: 'devices', selector: '#lanSyncCard', keywords: 'wifi network sync transfer phone pc localdb peer' },
   { id: 'linkqr', title: 'Linked Devices & QR Scanner', desc: 'Scan a PC QR code from your phone or manage active desktop sessions', tab: 'devices', selector: '#linkedDevicesList', keywords: 'qr code link device desktop phone session unlink' },
   { id: 'ai', title: 'Zovio AI Usage, Plans & Gemini Key', desc: 'View your AI usage limit, upgrade your plan, or paste your own Gemini API key', tab: 'ai', selector: '#zovioAiSettingsCard', keywords: 'ai zovio gemini limit quota upgrade plan summarize pdf calendar api key' },
-  { id: 'update', title: 'Check for Updates (v1.1.35)', desc: 'Check if a newer Zovio version is ready and install in-app', tab: 'updates', selector: '#settingsUpdateCard', keywords: 'update version upgrade release install patch' },
+  { id: 'update', title: 'Check for Updates (v1.1.36)', desc: 'Check if a newer Zovio version is ready and install in-app', tab: 'updates', selector: '#settingsUpdateCard', keywords: 'update version upgrade release install patch' },
   { id: 'startup', title: 'Launch on Windows Startup', desc: 'Start Zovio automatically when Windows boots', tab: 'updates', selector: '#openAtLoginCheckbox', keywords: 'windows startup boot tray auto launch', desktopOnly: true },
   { id: 'winshare', title: 'Windows 11 Share & Context Menu', desc: 'Share files & links from Windows Share List or Explorer right-click', tab: 'updates', selector: '#winShareCard', keywords: 'windows share sendto context menu explorer file sharetarget', desktopOnly: true },
   { id: 'delete', title: 'Sign Out & Delete Account', desc: 'Sign out on this device or permanently delete your Zovio account', tab: 'account', selector: '#triggerDeleteModalBtn', keywords: 'delete remove account danger zone signout logout' }
@@ -3780,7 +3780,7 @@ async function renderProfileView(tab = currentSettingsTab) {
       return 'Usage limit, upgrade plans & Gemini key';
     }
     if (cat.id === 'updates') {
-      const v = localStorage.getItem('fireupp.installedVersion') || '1.1.35';
+      const v = localStorage.getItem('fireupp.installedVersion') || '1.1.36';
       return `Version v${v} · Auto-updates & startup`;
     }
     return cat.desc;
@@ -6513,7 +6513,7 @@ async function renderProfileView(tab = currentSettingsTab) {
 
   // TAB: APP & UPDATES
   else if (tab === 'updates') {
-    const installedVer = localStorage.getItem('fireupp.installedVersion') || '1.1.35';
+    const installedVer = localStorage.getItem('fireupp.installedVersion') || '1.1.36';
     mainArea.innerHTML = `
       <div class="settings-pane-wrap">
         <div class="settings-pane-head">
@@ -11285,7 +11285,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   const tbUpdateBtn = document.getElementById('tbUpdateBtn');
   if (tbUpdateBtn) {
     tbUpdateBtn.onclick = () => {
-      installInAppUpdate(S.latestUpdateInfo || { version: '1.1.35', buildHash: S.latestBuildHash || String(Date.now()) });
+      installInAppUpdate(S.latestUpdateInfo || { version: '1.1.36', buildHash: S.latestBuildHash || String(Date.now()) });
     };
   }
 
@@ -11407,7 +11407,7 @@ function showInAppUpdatePrompt(res, forceShow = false) {
         <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:rgba(16,185,129,0.2);color:#34d399;font-size:16px;">⚡</span>
         <div>
           <div>New Update Available</div>
-          <div style="font-size:11px;font-weight:600;color:#94a3b8;">Version ${esc(res.version || '1.1.35')} &bull; Ready to install</div>
+          <div style="font-size:11px;font-weight:600;color:#94a3b8;">Version ${esc(res.version || '1.1.36')} &bull; Ready to install</div>
         </div>
       </div>
       <button type="button" id="closeUpdateBanner" style="background:none;border:none;color:#94a3b8;font-size:16px;cursor:pointer;padding:2px 6px;" title="Dismiss">✕</button>
@@ -11466,7 +11466,7 @@ async function checkAppVersion(manualTrigger = false) {
       const banner = document.getElementById('appUpdateBanner');
       if (banner) banner.remove();
       if (manualTrigger) {
-        toast(`You are running the latest version of Zovio (v${res.version || '1.1.35'})!`, 'ok');
+        toast(`You are running the latest version of Zovio (v${res.version || '1.1.36'})!`, 'ok');
       }
     }
   } catch (_) {}
@@ -14767,6 +14767,329 @@ window.approvePairingQrPayload = approvePairingQrPayload;
     });
   } else {
     upgradeCustomSelects(document);
+    if (document.body) {
+      new MutationObserver(scheduleUpgrade).observe(document.body, { childList: true, subtree: true });
+    }
+  }
+})();
+
+/* ==========================================================================
+   UNIVERSAL CUSTOM DATE & TIME PICKERS (Replaces native date/time inputs!)
+   ========================================================================== */
+(function initUniversalCustomDateTimePickers() {
+  let activePop = null;
+  let activeBg = null;
+  let activeBtn = null;
+
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+  const pad2 = n => String(n).padStart(2, '0');
+
+  function closePicker() {
+    if (activePop) { try { activePop.remove(); } catch {} activePop = null; }
+    if (activeBg) { try { activeBg.remove(); } catch {} activeBg = null; }
+    if (activeBtn) { activeBtn.classList.remove('is-open'); activeBtn = null; }
+  }
+
+  function formatDateDisplay(val) {
+    if (!val || !/^\d{4}-\d{2}-\d{2}$/.test(val)) return 'Pick date';
+    const [y, m, d] = val.split('-').map(Number);
+    return `${MONTHS_SHORT[m - 1] || ''} ${d}, ${y}`;
+  }
+
+  function formatTimeDisplay(val) {
+    if (!val || !/^\d{2}:\d{2}/.test(val)) return 'Set time';
+    const [h24, min] = val.split(':').map(Number);
+    const ampm = h24 >= 12 ? 'PM' : 'AM';
+    const h12 = (h24 % 12) || 12;
+    return `${pad2(h12)}:${pad2(min)} ${ampm}`;
+  }
+
+  function positionPopover(pop, trigger) {
+    if (window.innerWidth <= 768) return;
+    const rect = trigger.getBoundingClientRect();
+    const pRect = pop.getBoundingClientRect();
+    let left = rect.left;
+    if (left + pRect.width > window.innerWidth - 12) left = Math.max(12, window.innerWidth - pRect.width - 12);
+    let top = rect.bottom + 6;
+    if (top + pRect.height > window.innerHeight - 12) top = Math.max(12, rect.top - pRect.height - 6);
+    pop.style.left = `${left}px`;
+    pop.style.top = `${top}px`;
+  }
+
+  function fireValue(inp, trigger, nextVal) {
+    const changed = inp.value !== nextVal;
+    inp.value = nextVal;
+    syncLabel(inp, trigger);
+    if (changed) {
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+
+  function syncLabel(inp, trigger) {
+    const lbl = trigger.querySelector('.zdt-label');
+    if (!lbl) return;
+    const isTime = inp.type === 'time';
+    const hasVal = Boolean(inp.value);
+    lbl.textContent = isTime ? formatTimeDisplay(inp.value) : formatDateDisplay(inp.value);
+    trigger.classList.toggle('is-placeholder', !hasVal);
+  }
+
+  function openDatePicker(inp, trigger) {
+    if (activeBtn === trigger) { closePicker(); return; }
+    closePicker();
+    const isMobile = window.innerWidth <= 768;
+    const bg = document.createElement('div');
+    bg.className = isMobile ? 'zsel-backdrop is-sheet' : 'zsel-backdrop';
+    bg.onclick = (e) => { e.stopPropagation(); closePicker(); };
+    document.body.appendChild(bg);
+
+    const pop = document.createElement('div');
+    pop.className = isMobile ? 'zdt-popover is-sheet' : 'zdt-popover';
+
+    const today = new Date();
+    const todayISO = `${today.getFullYear()}-${pad2(today.getMonth() + 1)}-${pad2(today.getDate())}`;
+    let viewY = today.getFullYear();
+    let viewM = today.getMonth();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(inp.value)) {
+      const parts = inp.value.split('-').map(Number);
+      viewY = parts[0];
+      viewM = parts[1] - 1;
+    }
+
+    const renderCal = () => {
+      const firstDow = new Date(viewY, viewM, 1).getDay();
+      const daysInMonth = new Date(viewY, viewM + 1, 0).getDate();
+      let cells = '';
+      for (let i = 0; i < firstDow; i++) cells += `<span class="zdt-day is-empty"></span>`;
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${viewY}-${pad2(viewM + 1)}-${pad2(d)}`;
+        const isSel = inp.value === iso;
+        const isToday = todayISO === iso;
+        cells += `<button type="button" class="zdt-day${isSel ? ' is-selected' : ''}${isToday ? ' is-today' : ''}" data-iso="${iso}">${d}</button>`;
+      }
+      pop.innerHTML = `
+        ${isMobile ? '<div class="zsel-sheet-handle"></div>' : ''}
+        <div class="zdt-head">
+          <button type="button" class="zdt-nav-btn" data-nav="-1" aria-label="Previous month">‹</button>
+          <strong class="zdt-month-title">${MONTHS[viewM]} ${viewY}</strong>
+          <button type="button" class="zdt-nav-btn" data-nav="1" aria-label="Next month">›</button>
+        </div>
+        <div class="zdt-weekdays">${DAYS.map(d => `<span>${d}</span>`).join('')}</div>
+        <div class="zdt-days-grid">${cells}</div>
+        <div class="zdt-foot">
+          <button type="button" class="zdt-foot-btn" data-act="clear">Clear</button>
+          <button type="button" class="zdt-foot-btn is-primary" data-act="today">Today</button>
+        </div>
+      `;
+      pop.querySelectorAll('[data-nav]').forEach(b => {
+        b.onclick = (e) => {
+          e.stopPropagation();
+          viewM += Number(b.dataset.nav);
+          if (viewM < 0) { viewM = 11; viewY--; }
+          else if (viewM > 11) { viewM = 0; viewY++; }
+          renderCal();
+        };
+      });
+      pop.querySelectorAll('[data-iso]').forEach(b => {
+        b.onclick = (e) => {
+          e.stopPropagation();
+          fireValue(inp, trigger, b.dataset.iso);
+          closePicker();
+        };
+      });
+      pop.querySelector('[data-act="today"]').onclick = (e) => {
+        e.stopPropagation();
+        fireValue(inp, trigger, todayISO);
+        closePicker();
+      };
+      pop.querySelector('[data-act="clear"]').onclick = (e) => {
+        e.stopPropagation();
+        fireValue(inp, trigger, '');
+        closePicker();
+      };
+    };
+
+    document.body.appendChild(pop);
+    renderCal();
+    positionPopover(pop, trigger);
+    trigger.classList.add('is-open');
+    activePop = pop;
+    activeBg = bg;
+    activeBtn = trigger;
+  }
+
+  function openTimePicker(inp, trigger) {
+    if (activeBtn === trigger) { closePicker(); return; }
+    closePicker();
+    const isMobile = window.innerWidth <= 768;
+    const bg = document.createElement('div');
+    bg.className = isMobile ? 'zsel-backdrop is-sheet' : 'zsel-backdrop';
+    bg.onclick = (e) => { e.stopPropagation(); closePicker(); };
+    document.body.appendChild(bg);
+
+    const pop = document.createElement('div');
+    pop.className = isMobile ? 'zdt-popover zdt-time-pop is-sheet' : 'zdt-popover zdt-time-pop';
+
+    let h24 = 9, min = 0;
+    if (/^\d{2}:\d{2}/.test(inp.value)) {
+      const parts = inp.value.split(':').map(Number);
+      h24 = parts[0];
+      min = parts[1];
+    }
+    let ampm = h24 >= 12 ? 'PM' : 'AM';
+    let h12 = (h24 % 12) || 12;
+
+    const to24Val = () => {
+      let hh = h12 % 12;
+      if (ampm === 'PM') hh += 12;
+      return `${pad2(hh)}:${pad2(min)}`;
+    };
+
+    const presets = [
+      ['09:00', '9:00 AM'],
+      ['12:00', '12:00 PM'],
+      ['15:00', '3:00 PM'],
+      ['18:00', '6:00 PM'],
+      ['21:00', '9:00 PM']
+    ];
+
+    const renderTime = () => {
+      pop.innerHTML = `
+        ${isMobile ? '<div class="zsel-sheet-handle"></div>' : ''}
+        <div class="zdt-head">
+          <strong class="zdt-month-title">${pad2(h12)}:${pad2(min)} ${ampm}</strong>
+          <div class="zdt-ampm-seg">
+            <button type="button" class="${ampm === 'AM' ? 'is-active' : ''}" data-ampm="AM">AM</button>
+            <button type="button" class="${ampm === 'PM' ? 'is-active' : ''}" data-ampm="PM">PM</button>
+          </div>
+        </div>
+        <div class="zdt-time-cols">
+          <div class="zdt-time-col">
+            <span class="zdt-col-lbl">Hour</span>
+            <div class="zdt-num-grid">${[1,2,3,4,5,6,7,8,9,10,11,12].map(h =>
+              `<button type="button" class="zdt-num-btn${h === h12 ? ' is-selected' : ''}" data-h="${h}">${pad2(h)}</button>`
+            ).join('')}</div>
+          </div>
+          <div class="zdt-time-col">
+            <span class="zdt-col-lbl">Minute</span>
+            <div class="zdt-num-grid">${[0,5,10,15,20,25,30,35,40,45,50,55].map(m =>
+              `<button type="button" class="zdt-num-btn${m === min ? ' is-selected' : ''}" data-m="${m}">${pad2(m)}</button>`
+            ).join('')}</div>
+          </div>
+        </div>
+        <div class="zdt-presets">${presets.map(([v, l]) =>
+          `<button type="button" class="zdt-preset-btn" data-preset="${v}">${l}</button>`
+        ).join('')}</div>
+        <div class="zdt-foot">
+          <button type="button" class="zdt-foot-btn" data-act="clear">Clear</button>
+          <button type="button" class="zdt-foot-btn is-primary" data-act="done">Set Time</button>
+        </div>
+      `;
+      pop.querySelectorAll('[data-ampm]').forEach(b => {
+        b.onclick = (e) => { e.stopPropagation(); ampm = b.dataset.ampm; renderTime(); };
+      });
+      pop.querySelectorAll('[data-h]').forEach(b => {
+        b.onclick = (e) => { e.stopPropagation(); h12 = Number(b.dataset.h); renderTime(); };
+      });
+      pop.querySelectorAll('[data-m]').forEach(b => {
+        b.onclick = (e) => { e.stopPropagation(); min = Number(b.dataset.m); renderTime(); };
+      });
+      pop.querySelectorAll('[data-preset]').forEach(b => {
+        b.onclick = (e) => {
+          e.stopPropagation();
+          fireValue(inp, trigger, b.dataset.preset);
+          closePicker();
+        };
+      });
+      pop.querySelector('[data-act="clear"]').onclick = (e) => {
+        e.stopPropagation();
+        fireValue(inp, trigger, '');
+        closePicker();
+      };
+      pop.querySelector('[data-act="done"]').onclick = (e) => {
+        e.stopPropagation();
+        fireValue(inp, trigger, to24Val());
+        closePicker();
+      };
+    };
+
+    document.body.appendChild(pop);
+    renderTime();
+    positionPopover(pop, trigger);
+    trigger.classList.add('is-open');
+    activePop = pop;
+    activeBg = bg;
+    activeBtn = trigger;
+  }
+
+  function upgradeOneInput(inp) {
+    if (!inp || inp.dataset.zdtReady === '1' || inp.dataset.nativePicker === '1') return;
+    inp.dataset.zdtReady = '1';
+    const isTime = inp.type === 'time';
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = `zdt-trigger ${isTime ? 'is-time' : 'is-date'}`;
+    if (inp.id) trigger.dataset.forInput = inp.id;
+    if (inp.title) trigger.title = inp.title;
+    trigger.innerHTML = `<span class="zdt-ico">${icon(isTime ? 'clock' : 'calendar')}</span><span class="zdt-label"></span>`;
+
+    syncLabel(inp, trigger);
+    inp.classList.add('zsel-native-hidden');
+    inp.insertAdjacentElement('afterend', trigger);
+
+    const protoDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    if (protoDesc && protoDesc.set && protoDesc.get) {
+      try {
+        Object.defineProperty(inp, 'value', {
+          configurable: true,
+          get() { return protoDesc.get.call(this); },
+          set(v) {
+            protoDesc.set.call(this, v);
+            syncLabel(inp, trigger);
+          }
+        });
+      } catch {}
+    }
+
+    inp.addEventListener('change', () => syncLabel(inp, trigger));
+    trigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (isTime) openTimePicker(inp, trigger);
+      else openDatePicker(inp, trigger);
+    });
+  }
+
+  function upgradeCustomDateTimePickers(root = document) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('input[type="date"]:not([data-zdt-ready="1"]), input[type="time"]:not([data-zdt-ready="1"])').forEach(upgradeOneInput);
+  }
+
+  window.upgradeCustomDateTimePickers = upgradeCustomDateTimePickers;
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && activePop) closePicker(); });
+  window.addEventListener('resize', () => { if (activePop) closePicker(); });
+
+  let rafPending = false;
+  const scheduleUpgrade = () => {
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(() => {
+      rafPending = false;
+      upgradeCustomDateTimePickers(document);
+    });
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      upgradeCustomDateTimePickers(document);
+      new MutationObserver(scheduleUpgrade).observe(document.body, { childList: true, subtree: true });
+    });
+  } else {
+    upgradeCustomDateTimePickers(document);
     if (document.body) {
       new MutationObserver(scheduleUpgrade).observe(document.body, { childList: true, subtree: true });
     }

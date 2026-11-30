@@ -13,7 +13,7 @@
  */
 import { DurableObject } from "cloudflare:workers";
 
-const APP_VERSION = "1.1.35";
+const APP_VERSION = "1.1.36";
 const DEFAULT_RAZORPAY_TEST_KEY_ID = "rzp_test_TzXvVUr1oeHz60";
 const PAYMENT_ID_RE = /^pay_[A-Za-z0-9]{10,24}$/;
 const ORDER_ID_RE = /^order_[A-Za-z0-9]{10,24}$/;
@@ -707,12 +707,16 @@ export class ZovioRealtimeHub extends DurableObject {
     if (!u) return null;
     const plan = this.getUserPlanInfo(u);
     const hasCustomPhoto = u.avatar && typeof u.avatar === "string" && u.avatar.startsWith("data:image/");
+    const rawBio = String(u.bio || "").trim();
+    const cleanBio = /^hey there!?\s*i(?:'m| am)\s+(?:on|using)\s+fireupp\.?$/i.test(rawBio)
+      ? "Hey there! I am on Zovio."
+      : rawBio;
     return {
       id: u.id,
       username: u.username,
       name: u.name,
       email: u.email || `${u.username}@gmail.com`,
-      bio: u.bio || "",
+      bio: cleanBio,
       avatar: hasCustomPhoto ? u.avatar : (u.avatar || null),
       avatarColor: u.avatarColor || colorFor(u.username || "user"),
       phone: u.phone || "",
@@ -1173,7 +1177,7 @@ export class ZovioRealtimeHub extends DurableObject {
           username: finalUsername,
           name: cleanName.slice(0, 64),
           phone: "",
-          bio: "",
+          bio: "Hey there! I am on Zovio.",
           avatar: null,
           avatarColor: colorFor(finalUsername),
           kdfSalt: b.kdfSalt,
@@ -1248,7 +1252,7 @@ export class ZovioRealtimeHub extends DurableObject {
           username: finalUsername,
           name: String(b.name || cleanEmail.split("@")[0]).trim().slice(0, 64),
           phone: "",
-          bio: "",
+          bio: "Hey there! I am on Zovio.",
           avatar: b.avatar || null,
           avatarColor: colorFor(finalUsername),
           kdfSalt: b.kdfSalt || randHex(16),

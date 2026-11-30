@@ -404,11 +404,12 @@ function highlightMatches(text, query) {
   if (!query) return esc(text);
   const qClean = query.trim();
   if (!qClean) return esc(text);
+  const qLower = qClean.toLowerCase();
   const qEsc = qClean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const regex = new RegExp(`(${qEsc})`, 'gi');
   const parts = String(text).split(regex);
   return parts.map(part =>
-    regex.test(part) ? `<mark class="chat-match-highlight">${esc(part)}</mark>` : esc(part)
+    part.toLowerCase() === qLower ? `<mark class="chat-match-highlight">${esc(part)}</mark>` : esc(part)
   ).join('');
 }
 
@@ -501,8 +502,16 @@ function openChatSearch() {
 function closeChatSearch() {
   const bar = $('#chatSearchBar');
   if (bar) bar.classList.add('hidden');
+  const inp = $('#chatSearchInput');
+  if (inp) inp.value = '';
+  const countEl = $('#chatSearchCount');
+  if (countEl) countEl.textContent = '';
+  currentSearchMatches = [];
+  currentSearchIdx = 0;
   S.chatSearchQuery = '';
-  renderMessages();
+  const inner = $('#msgsInner');
+  if (inner) inner._msgSigs = null;
+  renderMessages('preserve');
 }
 
 // ---------------- Chat Actions: Accept Request, Mark Friend, Mute, Block, Clear & Delete ----------------
@@ -6154,6 +6163,9 @@ function appendSingleMessageToDOM(c, m, { animate = true, scrollToEnd = true } =
 
 function _computeSingleMsgSig(m, c) {
   const reactSig = m.reactions ? Object.entries(m.reactions).map(([e, u]) => `${e}:${(u || []).length}`).join(',') : '';
+  const voteSig = m.votes ? Object.entries(m.votes).map(([k, u]) => `${k}:${(u || []).join(',')}`).join(';') : '';
+  const docC = window._zovioDocCache?.get(m.id);
+  const docSig = docC ? `1:${docC.thumbDataUrl ? 1 : 0}:${docC.pageCount || 0}` : '0';
   const reads = m.readBy ? m.readBy.length : 0;
   const delivs = m.deliveredBy ? m.deliveredBy.length : 0;
   const star = (m.starredBy || []).includes(S.user?.id) ? 1 : 0;
@@ -6161,7 +6173,7 @@ function _computeSingleMsgSig(m, c) {
   const del = (m.deleted || m.deletedForEveryone) ? 1 : 0;
   const up = m._uploadState ? `${m._uploadState}:${m._uploadPct || 0}` : '';
   const text = m._plain?.text || m._plain?.caption || (typeof m.body === 'string' ? m.body : '') || '';
-  return `${m.id}|${m.edited ? m.editedAt || 1 : 0}|${del}|${star}|${pin}|${m.status || ''}:${reads}:${delivs}|${reactSig}|${up}|${text.slice(0, 24)}:${text.length}|${m._showTranslation ? 1 : 0}`;
+  return `${m.id}|${m.edited ? m.editedAt || 1 : 0}|${del}|${star}|${pin}|${m.status || ''}:${reads}:${delivs}|${reactSig}|${voteSig}|${docSig}|${up}|${text.slice(0, 24)}:${text.length}|${m._showTranslation ? 1 : 0}|q:${S.chatSearchQuery || ''}`;
 }
 
 function renderMessages(scrollMode = 'auto') {
@@ -6762,19 +6774,31 @@ function renderMsgBody(c, m) {
     case 'poll': {
       const opts = p.options || [];
       const votes = m.votes || {};
-      const total = Object.values(votes).reduce((s, arr) => s + arr.length, 0);
+      const total = Object.values(votes).reduce((s, arr) => s + (Array.isArray(arr) ? arr.length : 0), 0);
+      const resolveVoter = (vid) => {
+        if (vid === S.user?.id) return S.user;
+        return S.users.get(vid) || { id: vid, name: 'Member', username: '' };
+      };
       return `<div class="poll-card">
-        <div class="card-kicker inline-ico-pill">${icon('poll')} <span>${m.pollMulti ? 'Multiple choice poll' : 'Poll'} · ${total} vote${total === 1 ? '' : 's'}</div>
+        <div class="card-kicker inline-ico-pill">${icon('poll')} <span>${m.pollMulti ? 'Multiple choice poll' : 'Poll'} · ${total} vote${total === 1 ? '' : 's'}</span></div>
         <div class="card-title">${esc(p.question)}</div>
         ${opts.map((opt, idx) => {
-          const v = votes[idx] || [];
+          const v = Array.isArray(votes[idx]) ? votes[idx] : [];
           const pct = total ? Math.round((v.length / total) * 100) : 0;
-          const mine = v.includes(S.user.id);
+          const mine = v.includes(S.user?.id);
+          const voters = v.map(resolveVoter);
+          const voterAvatars = voters.slice(0, 4).map(u => `<span class="poll-voter-av" title="${esc(u.name || 'User')}">${avatarHTML(u, 'xs')}</span>`).join('');
+          const voterNames = voters.map(u => (u.id === S.user?.id ? 'You' : (u.name || u.username || 'User').split(' ')[0])).slice(0, 3).join(', ') + (voters.length > 3 ? ` +${voters.length - 3}` : '');
           return `<div class="poll-opt ${mine ? 'voted' : ''}" data-vote="${idx}" data-mid="${m.id}">
             <div class="poll-bar" style="width:${pct}%"></div>
-            <div class="poll-opt-row"><span>${mine ? '✓ ' : ''}${esc(opt)}</span><span>${pct}% (${v.length})</span></div>
+            <div class="poll-opt-row">
+              <span class="poll-opt-label">${mine ? '<span class="poll-opt-chk">✓</span> ' : ''}${esc(opt)}</span>
+              <span class="poll-opt-stat">${pct}% (${v.length})</span>
+            </div>
+            ${voters.length ? `<div class="poll-voters-mini"><div class="poll-voters-stack">${voterAvatars}</div><span class="poll-voters-names">${esc(voterNames)}</span></div>` : ''}
           </div>`;
         }).join('')}
+        ${total > 0 ? `<button type="button" class="poll-view-votes-btn" data-pollvotes="${m.id}">View votes (${total})</button>` : ''}
       </div>`;
     }
 
@@ -7972,6 +7996,10 @@ function bindMessageInteractions(root, chat) {
   $$('[data-vote]', root).forEach(el => el.onclick = () =>
     api(`/api/messages/${el.dataset.mid}/vote`, { method: 'POST', body: { option: +el.dataset.vote } })
   );
+  $$('[data-pollvotes]', root).forEach(el => el.onclick = (e) => {
+    e.stopPropagation();
+    openPollVotesModal(chat, el.dataset.pollvotes);
+  });
   $$('[data-check]', root).forEach(el => el.onclick = (e) => {
     e.stopPropagation();
     handleTodoCheck(el, chat);
@@ -8020,6 +8048,8 @@ function bindMessageInteractions(root, chat) {
 
   // Auto-decrypt inline images, voice notes, and videos
   $$('[data-media]', root).forEach(el => autoRenderInlineMedia(chat, el.dataset.media, el.dataset.kind, el));
+  // Auto-hydrate WhatsApp-style PDF/doc thumbnails for files already downloaded to this device
+  $$('[data-docwrap]', root).forEach(el => autoHydrateCachedDocThumb(chat, el.dataset.docwrap));
   root.querySelectorAll('.wa-uploading-media video, .wa-album-media-slot video').forEach(v => {
     const mid = v.closest('[data-mid]')?.dataset.mid || '';
     attachVideoFrameReady(v, mid);
@@ -10389,7 +10419,177 @@ window.zovioOpenNativeFile = async function zovioOpenNativeFile(blobOrUrl, rawNa
   return await window.ZovioAndroid.openFileCommit(beg.token, mime, `Open ${fileName}`);
 };
 
+const _DOC_THUMB_STORAGE_KEY = 'zovio.docThumbs.v1';
 window._zovioDocCache = window._zovioDocCache || new Map();
+
+(function hydratePersistedDocThumbs() {
+  try {
+    const raw = localStorage.getItem(_DOC_THUMB_STORAGE_KEY);
+    if (!raw) return;
+    const obj = JSON.parse(raw);
+    if (!obj || typeof obj !== 'object') return;
+    for (const [mid, rec] of Object.entries(obj)) {
+      if (rec && !window._zovioDocCache.has(mid)) {
+        window._zovioDocCache.set(mid, rec);
+      }
+    }
+  } catch {}
+})();
+
+function _savePersistedDocThumb(mid, entry) {
+  if (!mid || !entry) return;
+  try {
+    const raw = localStorage.getItem(_DOC_THUMB_STORAGE_KEY);
+    const obj = raw ? JSON.parse(raw) : {};
+    obj[mid] = {
+      name: entry.name || 'Document',
+      mime: entry.mime || '',
+      size: entry.size || 0,
+      isPdf: Boolean(entry.isPdf),
+      isDocx: Boolean(entry.isDocx),
+      isXlsx: Boolean(entry.isXlsx),
+      isPptx: Boolean(entry.isPptx),
+      isImage: Boolean(entry.isImage),
+      isVideo: Boolean(entry.isVideo),
+      isAudio: Boolean(entry.isAudio),
+      textSnippet: entry.textSnippet || null,
+      thumbDataUrl: entry.thumbDataUrl || null,
+      pageCount: entry.pageCount || null,
+      savedAt: Date.now()
+    };
+    const keys = Object.keys(obj);
+    if (keys.length > 36) {
+      keys.sort((a, b) => (obj[a]?.savedAt || 0) - (obj[b]?.savedAt || 0));
+      for (const k of keys.slice(0, keys.length - 36)) delete obj[k];
+    }
+    localStorage.setItem(_DOC_THUMB_STORAGE_KEY, JSON.stringify(obj));
+  } catch {}
+}
+
+const _docThumbHydrating = new Set();
+async function autoHydrateCachedDocThumb(chat, mid) {
+  if (!mid || !chat || _docThumbHydrating.has(mid)) return;
+  const existing = window._zovioDocCache.get(mid);
+  if (existing && (existing.thumbDataUrl || !existing.isPdf)) return;
+  const m = (S.msgs.get(chat.id) || []).find(x => x.id === mid);
+  const p = m?._plain || m?.body || {};
+  if (!m || m.kind !== 'file' || !p.fileId) return;
+  if (!window.ZovioLocalDB?.getMedia) return;
+
+  _docThumbHydrating.add(mid);
+  try {
+    const localRec = await window.ZovioLocalDB.getMedia(p.fileId).catch(() => null);
+    if (!localRec?.blob) return;
+    const fileName = p.name || localRec.name || 'Document';
+    const mime = String(p.mime || localRec.mime || '').toLowerCase();
+    const ext = (fileName.split('.').pop() || '').toLowerCase();
+    const isPdf = mime.includes('pdf') || ext === 'pdf';
+    const isDocx = mime.includes('wordprocessingml') || ext === 'docx' || ext === 'doc';
+    const isXlsx = mime.includes('spreadsheetml') || mime.includes('ms-excel') || ext === 'xlsx' || ext === 'xls' || ext === 'csv';
+    const isPptx = mime.includes('presentationml') || mime.includes('powerpoint') || ext === 'pptx' || ext === 'ppt';
+    const url = URL.createObjectURL(localRec.blob);
+    let rawBytes = null, pdfBytes = null, thumbDataUrl = null, pageCount = null;
+    if (isPdf) {
+      rawBytes = await localRec.blob.arrayBuffer();
+      pdfBytes = new Uint8Array(rawBytes);
+      const t = await renderPdfThumbDataUrl(pdfBytes);
+      thumbDataUrl = t.thumbDataUrl;
+      pageCount = t.pageCount;
+    }
+    const entry = {
+      url,
+      name: fileName,
+      mime: p.mime || localRec.mime || '',
+      size: p.size || localRec.size || localRec.blob.size || 0,
+      isPdf, isDocx, isXlsx, isPptx,
+      isImage: mime.startsWith('image/'),
+      isVideo: mime.startsWith('video/'),
+      isAudio: mime.startsWith('audio/'),
+      rawBytes, pdfBytes, thumbDataUrl, pageCount
+    };
+    window._zovioDocCache.set(mid, entry);
+    _savePersistedDocThumb(mid, entry);
+    _refreshDocCardInPlace(chat, m, mid);
+  } catch {
+  } finally {
+    _docThumbHydrating.delete(mid);
+  }
+}
+
+function _refreshDocCardInPlace(chat, m, mid) {
+  const wrapEl = document.querySelector(`[data-docwrap="${CSS.escape(mid)}"]`);
+  if (!wrapEl || typeof renderMessageBody !== 'function') return;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = renderMessageBody(m);
+  const freshWrap = tmp.querySelector(`[data-docwrap="${CSS.escape(mid)}"]`);
+  if (!freshWrap) return;
+  wrapEl.replaceWith(freshWrap);
+  hydrateIcons(freshWrap);
+  $$('[data-docpreview]', freshWrap).forEach(el => el.onclick = e => {
+    e.stopPropagation();
+    openInChatDocPreview(chat, el.dataset.docpreview);
+  });
+  $$('[data-dlsave]', freshWrap).forEach(el => el.onclick = e => {
+    e.stopPropagation();
+    downloadAttachment(chat, el.dataset.dlsave, { forceSaveOnly: true });
+  });
+  $$('[data-share]', freshWrap).forEach(el => el.onclick = e => {
+    e.stopPropagation();
+    shareChatMessage(chat, el.dataset.share);
+  });
+  $$('[data-dl]', freshWrap).forEach(el => el.onclick = () => openInChatDocPreview(chat, mid));
+}
+
+function openPollVotesModal(chat, mid) {
+  const activeChat = chat || S.chats.get(S.activeChatId);
+  const m = (S.msgs.get(activeChat?.id || S.activeChatId) || []).find(x => x.id === mid);
+  if (!m) return;
+  const p = m._plain || m.body || {};
+  const opts = p.options || [];
+  const votes = m.votes || {};
+  const total = Object.values(votes).reduce((s, arr) => s + (Array.isArray(arr) ? arr.length : 0), 0);
+  const resolveVoter = (vid) => {
+    if (vid === S.user?.id) return S.user;
+    return S.users.get(vid) || { id: vid, name: 'Member', username: '' };
+  };
+  const bodyHtml = `
+    <div class="poll-votes-modal-shell">
+      <div class="poll-votes-question">${esc(p.question || 'Poll')}</div>
+      <div class="muted xs" style="margin-bottom:12px">${total} total vote${total === 1 ? '' : 's'}</div>
+      <div class="col gap-m poll-votes-groups">
+        ${opts.map((opt, idx) => {
+          const v = Array.isArray(votes[idx]) ? votes[idx] : [];
+          const pct = total ? Math.round((v.length / total) * 100) : 0;
+          const voters = v.map(resolveVoter);
+          return `
+            <div class="poll-votes-group">
+              <div class="row between align-center" style="margin-bottom:8px">
+                <strong style="font-size:14px;color:var(--text-0)">${esc(opt)}</strong>
+                <span class="pill xs">${pct}% · ${v.length} vote${v.length === 1 ? '' : 's'}</span>
+              </div>
+              ${voters.length ? `
+                <div class="col gap-xs">
+                  ${voters.map(u => `
+                    <div class="poll-voter-row">
+                      ${avatarHTML(u, 'sm')}
+                      <div class="col" style="flex:1;min-width:0;gap:1px">
+                        <strong style="font-size:13.5px;color:var(--text-0)">${esc(u.id === S.user?.id ? `${u.name || 'You'} (You)` : (u.name || 'Member'))}</strong>
+                        ${u.username ? `<span class="muted xs">@${esc(u.username)}</span>` : ''}
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `<div class="muted xs">No votes yet</div>`}
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+  showModal('Poll Votes', bodyHtml, mbox => {
+    hydrateIcons(mbox);
+  });
+}
 
 let _pdfJsPromise = null;
 function loadPdfJsLib() {
@@ -10724,6 +10924,19 @@ async function openInChatDocPreview(chat, mid, opts = {}) {
   const m = (S.msgs.get(activeChat?.id || S.activeChatId) || []).find(x => x.id === mid);
   const cached = window._zovioDocCache.get(mid);
   if (!cached) return downloadAttachment(activeChat, mid);
+  if (!cached.url && m) {
+    try {
+      const p0 = m._plain || m.body || {};
+      const localRec = p0.fileId && window.ZovioLocalDB?.getMedia ? await window.ZovioLocalDB.getMedia(p0.fileId).catch(() => null) : null;
+      if (localRec?.blob) {
+        cached.url = URL.createObjectURL(localRec.blob);
+      } else {
+        cached.url = await fetchDecryptedBlob(m);
+      }
+    } catch {
+      return downloadAttachment(activeChat, mid);
+    }
+  }
   const p = m?._plain || m?.body || {};
   const fileName = cached.name || p.name || 'Document';
   const ext = (fileName.split('.').pop() || '').toUpperCase().slice(0, 6) || 'FILE';
@@ -10924,7 +11137,7 @@ async function downloadAttachment(chat, mid, opts = {}) {
     }
 
     if (m.kind === 'file') {
-      window._zovioDocCache.set(mid, {
+      const docEntry = {
         url,
         name: fileName,
         mime: p.mime || '',
@@ -10942,34 +11155,11 @@ async function downloadAttachment(chat, mid, opts = {}) {
         rawBytes,
         thumbDataUrl,
         pageCount,
-      });
+      };
+      window._zovioDocCache.set(mid, docEntry);
+      _savePersistedDocThumb(mid, docEntry);
       // Re-render this message bubble's document card in-place to display WhatsApp-style inline preview
-      const wrapEl = document.querySelector(`[data-docwrap="${CSS.escape(mid)}"]`);
-      if (wrapEl && typeof renderMessageBody === 'function') {
-        const host = wrapEl.parentElement;
-        if (host) {
-          const tmp = document.createElement('div');
-          tmp.innerHTML = renderMessageBody(m);
-          const freshWrap = tmp.querySelector(`[data-docwrap="${CSS.escape(mid)}"]`);
-          if (freshWrap) {
-            wrapEl.replaceWith(freshWrap);
-            hydrateIcons(freshWrap);
-            $$('[data-docpreview]', freshWrap).forEach(el => el.onclick = e => {
-              e.stopPropagation();
-              openInChatDocPreview(chat, el.dataset.docpreview);
-            });
-            $$('[data-dlsave]', freshWrap).forEach(el => el.onclick = e => {
-              e.stopPropagation();
-              downloadAttachment(chat, el.dataset.dlsave, { forceSaveOnly: true });
-            });
-            $$('[data-share]', freshWrap).forEach(el => el.onclick = e => {
-              e.stopPropagation();
-              shareChatMessage(chat, el.dataset.share);
-            });
-            $$('[data-dl]', freshWrap).forEach(el => el.onclick = () => openInChatDocPreview(chat, mid));
-          }
-        }
-      }
+      _refreshDocCardInPlace(chat, m, mid);
     }
 
     const advLocked = Boolean(chat?.settings?.advancedSecurity);

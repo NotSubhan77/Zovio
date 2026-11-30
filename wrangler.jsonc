@@ -35,7 +35,7 @@
     }
   ],
   "vars": {
-    "APP_VERSION": "1.1.35",
+    "APP_VERSION": "1.1.36",
     "RAZORPAY_KEY_ID": "rzp_test_TzXvVUr1oeHz60"
   }
   // Enable R2 in Cloudflare Dashboard, create bucket `zovio-media`, then uncomment:
