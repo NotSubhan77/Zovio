@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sign in to Zovio Desktop</title>
 <link rel="icon" type="image/png" href="/zovio_logo.png">
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <style>
@@ -187,19 +186,19 @@
     </div>
 
     <h1>Sign in to Zovio</h1>
-    <p class="subtitle" id="subtitleText">Authenticate your Google account to return to the native desktop application.</p>
+    <p class="subtitle" id="subtitleText">Choose your Google account to return to Zovio automatically.</p>
 
-    <button type="button" class="google-btn" id="loginBtn" style="display:none;">
+    <button type="button" class="google-btn" id="loginBtn">
       <svg viewBox="0 0 24 24" width="20" height="20">
         <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"/>
         <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z"/>
         <path fill="#FBBC05" d="M5.3 14.8c-.2-.8-.4-1.6-.4-2.5s.2-1.7.4-2.5L1.6 7C.6 9 0 11.2 0 13.5s.6 4.5 1.6 6.5l3.7-2.9z"/>
         <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.8C3.5 21.4 7.4 24 12 24z"/>
       </svg>
-      <span>Sign in with Google</span>
+      <span>Continue with Google</span>
     </button>
 
-    <div class="status-badge loading" id="statusBadge">
+    <div class="status-badge loading" id="statusBadge" style="display:none;">
       <span class="spinner" id="spinner"></span>
       <span id="statusMessage">Connecting to Google...</span>
     </div>
@@ -360,15 +359,19 @@
       openDesktopBtn.href = returnHref;
       actionGroup.style.display = 'flex';
 
-      // Trigger automatic deep link without replacing the page (avoids blank white tab on Android Chrome)
-      try {
-        const a = document.createElement('a');
-        a.href = returnHref;
-        a.style.display = 'none';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      } catch (_) {}
+      // On Android with an active sessionId, Zovio's app polls /api/auth/desktop-session and brings itself
+      // back to foreground cleanly via ZovioMedia.bringToFront() without triggering Chrome's "Continue to Zovio?" bar.
+      // On Desktop (or without sessionId), trigger the custom-scheme deep link directly.
+      if (!isAndroid || !sessionId) {
+        try {
+          const a = document.createElement('a');
+          a.href = returnHref;
+          a.style.display = 'none';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        } catch (_) {}
+      }
 
       startAutoCloseTimer(8);
     }
@@ -376,7 +379,7 @@
     function buildGoogleProvider() {
       const provider = new firebase.auth.GoogleAuthProvider();
       if (action === 'drive') {
-        provider.addScope('https://www.googleapis.com/auth/drive.appdata');
+        provider.addScope('https://www.googleapis.com/auth/drive.file');
         const customParams = { prompt: 'consent select_account' };
         if (emailHint) customParams.login_hint = emailHint;
         provider.setCustomParameters(customParams);
@@ -451,67 +454,9 @@
         return;
       }
 
-      // Try Google One Tap (native zero-popup-blocker account chooser on Android Chrome & Desktop!)
-      let oneTapResolved = false;
-      const revealFallbackBtn = (msg) => {
-        if (oneTapResolved) return;
-        loginBtn.style.display = 'inline-flex';
-        setStatus(msg || 'Select your Google account to return to Zovio', 'loading');
-      };
-
-      if (action !== 'drive' && _googleClientId) {
-        const startOneTap = () => {
-          if (!window.google?.accounts?.id) return false;
-          try {
-            window.google.accounts.id.initialize({
-              client_id: _googleClientId,
-              auto_select: action === 'login',
-              cancel_on_tap_outside: false,
-              itp_support: true,
-              use_fedcm_for_prompt: true,
-              callback: async (resp) => {
-                if (!resp?.credential) return;
-                oneTapResolved = true;
-                try {
-                  loginBtn.style.display = 'none';
-                  setStatus('Signing in with Google…', 'loading');
-                  const cred = firebase.auth.GoogleAuthProvider.credential(resp.credential);
-                  const res = await firebase.auth().signInWithCredential(cred);
-                  await finalizeGoogleAuthResult(res.user, res.credential);
-                } catch (err) {
-                  oneTapResolved = false;
-                  console.warn('[auth] One Tap handoff fallback:', err);
-                  revealFallbackBtn('Tap "Sign in with Google" above to continue');
-                }
-              }
-            });
-            window.google.accounts.id.prompt((notification) => {
-              if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-                revealFallbackBtn('Tap "Sign in with Google" above to choose your account');
-              }
-            });
-            return true;
-          } catch (_) {
-            return false;
-          }
-        };
-        if (!startOneTap()) {
-          let tries = 0;
-          const waitGsi = setInterval(() => {
-            tries++;
-            if (startOneTap()) {
-              clearInterval(waitGsi);
-            } else if (tries >= 10) {
-              clearInterval(waitGsi);
-              revealFallbackBtn('Tap "Sign in with Google" above to choose your account');
-            }
-          }, 180);
-        }
-        // Always ensure the fallback button is available after 1.5s if One Tap hasn't auto-signed in
-        setTimeout(() => revealFallbackBtn('Choose your account above or tap Sign in with Google'), 1500);
-      } else {
-        revealFallbackBtn(action === 'drive' ? 'Tap "Connect Google Drive" above to continue' : 'Tap "Sign in with Google" above to continue');
-      }
+      // Show clean single-tap button immediately (avoids Google One Tap Error 400: origin_mismatch and blocked auto-popups)
+      loginBtn.style.display = 'inline-flex';
+      statusBadge.style.display = 'none';
     });
   </script>
 </body>

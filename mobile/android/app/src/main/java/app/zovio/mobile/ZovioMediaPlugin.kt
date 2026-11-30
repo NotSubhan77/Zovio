@@ -600,6 +600,55 @@ class ZovioMediaPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun openFileCommit(call: PluginCall) {
+        val token = call.getString("token", "") ?: ""
+        val mime = (call.getString("mime", "*/*") ?: "*/*").ifEmpty { "*/*" }
+        val title = call.getString("title", "Open with") ?: "Open with"
+        if (token.isEmpty() || token.contains("..") || token.contains('/') || token.contains('\\')) {
+            call.resolve(JSObject().put("ok", false).put("error", "Invalid file token"))
+            return
+        }
+        try {
+            val f = java.io.File(getSharedCacheDir(), token)
+            if (!f.exists()) {
+                call.resolve(JSObject().put("ok", false).put("error", "Temporary file not found"))
+                return
+            }
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                f
+            )
+            val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mime)
+                clipData = android.content.ClipData.newRawUri(title, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val pm = context.packageManager
+            val resolved = pm.queryIntentActivities(viewIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            if (resolved.isEmpty()) {
+                call.resolve(JSObject().put("ok", false).put("noApp", true).put("error", "No native viewer app installed"))
+                return
+            }
+            mainHandler.post {
+                try {
+                    (activity ?: context).startActivity(viewIntent)
+                } catch (_: Exception) {
+                    try {
+                        val chooser = Intent.createChooser(viewIntent, title).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        (activity ?: context).startActivity(chooser)
+                    } catch (_: Exception) {}
+                }
+            }
+            call.resolve(JSObject().put("ok", true))
+        } catch (e: Exception) {
+            call.resolve(JSObject().put("ok", false).put("error", e.message ?: "Failed to open file"))
+        }
+    }
+
+    @PluginMethod
     fun shareText(call: PluginCall) {
         val text = call.getString("text", "") ?: ""
         val title = call.getString("title", "Share via Zovio") ?: "Share via Zovio"
@@ -1210,6 +1259,21 @@ class ZovioMediaPlugin : Plugin() {
                 } catch (e: Exception) {
                     call.reject(e.message ?: "Failed to open external browser")
                 }
+            }
+        }
+    }
+
+    @PluginMethod
+    fun bringToFront(call: PluginCall) {
+        mainHandler.post {
+            try {
+                val intent = Intent(context, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                }
+                context.startActivity(intent)
+                call.resolve(JSObject().put("ok", true))
+            } catch (e: Exception) {
+                call.resolve(JSObject().put("ok", false).put("error", e.message ?: "Failed to bring app to front"))
             }
         }
     }

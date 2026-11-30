@@ -9,7 +9,8 @@
  *   [4B magic 'ZVBK'][4B uint32 BE recordCount] followed by `recordCount` x ([4B uint32 BE blobLen][ZV01 blob])
  */
 (function (global) {
-  const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+  const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+  const DRIVE_FOLDER_NAME = 'Zovio Backups';
   const DRIVE_API = 'https://www.googleapis.com/drive/v3/files';
   const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3/files';
   const MAGIC_REC = [0x5A, 0x56, 0x30, 0x31]; // 'ZV01'
@@ -25,6 +26,7 @@
   let activeJobPromise = null;
   let schedulerTimer = null;
   let manifestCache = null;
+  let cachedFolderId = null;
 
   function storageKey(uid) {
     return `zovio.gdrive.auth.${uid || 'anon'}`;
@@ -235,6 +237,7 @@
           global._desktopAuthSessionHandler = prevHandler || null;
         }
         try { global.fireuppNative?.focusWindow?.(); } catch {}
+        try { global.ZovioAndroid?.bringToFront?.(); } catch {}
         if (err) reject(err);
         else resolve(data);
       };
@@ -262,7 +265,7 @@
             onDesktopAuth(res.authData);
           }
         } catch {}
-      }, 900);
+      }, 450);
 
       timeoutId = setTimeout(() => {
         finish(new Error('Google Drive authorization timed out after 3 minutes'));
@@ -300,7 +303,7 @@
     if (!uid) throw new Error('Sign in to Zovio first');
 
     const cached = readTokenCache(uid);
-    if (cached?.accessToken && Number(cached.expiresAt || 0) > Date.now() + 60000) {
+    if (cached?.accessToken && cached?.scope === DRIVE_SCOPE && Number(cached.expiresAt || 0) > Date.now() + 60000) {
       return cached.accessToken;
     }
 
@@ -311,7 +314,7 @@
 
     // Never trigger GIS OAuth popups in the background when interactive === false:
     // GIS initTokenClient opens a visible popup window if unregistered/unconsented and triggers origin_mismatch
-    // when GOOGLE_CLIENT_ID does not authorize the active Railway origin.
+    // when GOOGLE_CLIENT_ID does not authorize the active origin.
     if (!interactive) return null;
 
     let tokenRec = null;
@@ -331,6 +334,7 @@
     }
 
     if (!tokenRec?.accessToken) throw new Error('Failed to obtain Google Drive access token');
+    tokenRec.scope = DRIVE_SCOPE;
     tokenRec.email = await verifyGoogleEmail(tokenRec.accessToken, tokenRec.email);
     writeTokenCache(uid, tokenRec);
     await saveBackupPrefs({ gdriveEmail: tokenRec.email || getState()?.user?.email || null });
@@ -341,14 +345,17 @@
     const token = await getValidToken({ interactive: true });
     const uid = getUID();
     const cached = readTokenCache(uid);
-    return { ok: Boolean(token), email: cached?.email || getState()?.user?.preferences?.gdriveEmail || '' };
+    const folderId = await ensureBackupFolder(token).catch(() => null);
+    if (folderId) await saveBackupPrefs({ gdriveFolderId: folderId });
+    return { ok: Boolean(token), email: cached?.email || getState()?.user?.preferences?.gdriveEmail || '', folderId };
   }
 
   async function disconnect() {
     const uid = getUID();
     writeTokenCache(uid, null);
     manifestCache = null;
-    await saveBackupPrefs({ gdriveEmail: null });
+    cachedFolderId = null;
+    await saveBackupPrefs({ gdriveEmail: null, gdriveFolderId: null });
   }
 
   // ---------- Google Drive REST v3 Direct Operations ----------
@@ -394,9 +401,41 @@
     return res;
   }
 
-  async function findDriveFile(token, fileName) {
-    const q = `name='${fileName.replace(/'/g, "\\'")}' and trashed=false`;
-    const url = `${DRIVE_API}?spaces=appDataFolder&q=${encodeURIComponent(q)}&fields=files(id,name,size,modifiedTime)&pageSize=1`;
+  async function ensureBackupFolder(token) {
+    if (cachedFolderId) {
+      // Verify the cached folder wasn't deleted by the user
+      const checkRes = await driveFetch(`${DRIVE_API}/${encodeURIComponent(cachedFolderId)}?fields=id,trashed`, token).catch(() => null);
+      if (checkRes) {
+        const j = await checkRes.json().catch(() => null);
+        if (j?.id && !j.trashed) return j.id;
+      }
+      cachedFolderId = null;
+    }
+    const q = `mimeType='application/vnd.google-apps.folder' and name='${DRIVE_FOLDER_NAME}' and trashed=false`;
+    const findUrl = `${DRIVE_API}?spaces=drive&q=${encodeURIComponent(q)}&fields=files(id,name)&pageSize=1`;
+    const findRes = await driveFetch(findUrl, token);
+    const found = await findRes.json();
+    if (Array.isArray(found?.files) && found.files.length) {
+      cachedFolderId = found.files[0].id;
+      return cachedFolderId;
+    }
+    const createRes = await driveFetch(`${DRIVE_API}?fields=id,name`, token, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+      body: JSON.stringify({
+        name: DRIVE_FOLDER_NAME,
+        mimeType: 'application/vnd.google-apps.folder'
+      })
+    });
+    const created = await createRes.json();
+    cachedFolderId = created?.id || null;
+    return cachedFolderId;
+  }
+
+  async function findDriveFile(token, fileName, folderId = null) {
+    const parentClause = folderId ? ` and '${folderId}' in parents` : '';
+    const q = `name='${fileName.replace(/'/g, "\\'")}' and trashed=false${parentClause}`;
+    const url = `${DRIVE_API}?spaces=drive&q=${encodeURIComponent(q)}&fields=files(id,name,size,modifiedTime)&pageSize=1`;
     const res = await driveFetch(url, token);
     const data = await res.json();
     return Array.isArray(data?.files) && data.files.length ? data.files[0] : null;
@@ -408,9 +447,10 @@
     return new Uint8Array(await res.arrayBuffer());
   }
 
-  async function uploadDriveBytes(token, { name, existingId = null, mimeType = 'application/octet-stream', bytes }) {
+  async function uploadDriveBytes(token, { name, existingId = null, folderId = null, mimeType = 'application/octet-stream', bytes }) {
     const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-    const meta = existingId ? { name, mimeType } : { name, mimeType, parents: ['appDataFolder'] };
+    const parentId = folderId || cachedFolderId || (await ensureBackupFolder(token));
+    const meta = existingId ? { name, mimeType } : { name, mimeType, ...(parentId ? { parents: [parentId] } : {}) };
 
     if (data.length <= MULTIPART_LIMIT) {
       const boundary = 'zovio_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -609,8 +649,10 @@
       }
 
       const cachedAuth = readTokenCache(uid);
+      emit(10, 'Preparing "Zovio Backups" folder in Google Drive...');
+      const folderId = await ensureBackupFolder(token);
       const mName = manifestFileName(uid);
-      const mDrive = await findDriveFile(token, mName);
+      const mDrive = await findDriveFile(token, mName, folderId);
       let manifestDriveId = mDrive?.id || null;
       let manifest = {
         version: 1,
@@ -716,6 +758,7 @@
       global._zovioBackupDue = false;
       await saveBackupPrefs({
         gdriveEmail: manifest.email || getState()?.user?.preferences?.gdriveEmail || null,
+        gdriveFolderId: folderId || getState()?.user?.preferences?.gdriveFolderId || null,
         lastGdriveBackupAt: manifest.updatedAt,
         lastGdriveFileCount: Object.keys(manifest.backedUpFiles).length,
         lastGdriveChatCount: chatCount
@@ -921,18 +964,23 @@
     const outBlob = new Blob(chunks, { type: 'application/octet-stream' });
     const uname = (getState()?.user?.username || 'zovio').replace(/[^a-z0-9_-]/gi, '');
     const stamp = new Date().toISOString().slice(0, 10);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(outBlob);
-    a.download = `zovio-backup-${uname}-${stamp}.zovio`;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      URL.revokeObjectURL(a.href);
-      a.remove();
-    }, 1000);
+    const fileName = `zovio-backup-${uname}-${stamp}.zovio`;
+    if (typeof global.zovioSaveBlobFile === 'function') {
+      await global.zovioSaveBlobFile(outBlob, fileName, 'application/octet-stream');
+    } else {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(outBlob);
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        URL.revokeObjectURL(a.href);
+        a.remove();
+      }, 4000);
+    }
 
     emit(100, 'Offline backup exported');
-    return { ok: true, chatCount, totalMsgs, mediaCount: allMedia.length, bytes: outBlob.size };
+    return { ok: true, chatCount, totalMsgs, mediaCount: allMedia.length, bytes: outBlob.size, fileName };
   }
 
   async function importOfflineBackup(file, onProgress = null) {
@@ -946,7 +994,7 @@
 
     const buf = new Uint8Array(await file.arrayBuffer());
     if (buf.length < 8 || MAGIC_ARC.some((b, i) => buf[i] !== b)) {
-      throw new Error('Invalid .zovio backup file');
+      throw new Error('Invalid .zovio backup file — please choose a file exported from Zovio');
     }
     const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
     const count = view.getUint32(4, false);
@@ -962,7 +1010,16 @@
       const recBytes = buf.subarray(offset, offset + len);
       offset += len;
 
-      const { meta, data } = await openBinaryRecord(vaultKey, recBytes);
+      let opened;
+      try {
+        opened = await openBinaryRecord(vaultKey, recBytes);
+      } catch (decErr) {
+        if (decErr?.name === 'OperationError') {
+          throw new Error('Could not decrypt this .zovio backup — it was encrypted with a different Zovio account or vault key');
+        }
+        throw decErr;
+      }
+      const { meta, data } = opened;
       if (meta.kind === 'chats') {
         const snap = JSON.parse(td.decode(data));
         const resChats = await applyRestoredChats(uid, snap.chats || {});
@@ -1029,8 +1086,9 @@
     const uid = getUID();
     const cached = readTokenCache(uid);
     const prefs = getState()?.user?.preferences || {};
-    const tokenValid = Boolean(cached?.accessToken && Number(cached.expiresAt || 0) > Date.now() + 60000);
+    const tokenValid = Boolean(cached?.accessToken && cached?.scope === DRIVE_SCOPE && Number(cached.expiresAt || 0) > Date.now() + 60000);
     const email = cached?.email || prefs.gdriveEmail || '';
+    const folderId = cachedFolderId || prefs.gdriveFolderId || '';
     const lastBackupAt = Number(prefs.lastGdriveBackupAt || 0) || null;
     const scheduleDays = getScheduleDays();
     const nextBackupAt = (lastBackupAt && scheduleDays > 0) ? (lastBackupAt + scheduleDays * DAY_MS) : null;
@@ -1038,6 +1096,7 @@
       connected: Boolean(email || tokenValid),
       tokenValid,
       email,
+      folderId,
       lastBackupAt,
       scheduleDays,
       nextBackupAt,

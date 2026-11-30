@@ -1263,7 +1263,7 @@ app.delete('/api/device-link/devices/:id', auth, wrap(async (req, res) => {
   res.json({ ok: true, linkedDevices: next });
 }));
 
-const CURRENT_APP_VERSION = process.env.APP_VERSION || '1.1.32';
+const CURRENT_APP_VERSION = process.env.APP_VERSION || '1.1.33';
 
 function computeAppBuildHash() {
   try {
@@ -1288,7 +1288,7 @@ function computeAppBuildHash() {
     }
     return h.digest('hex').slice(0, 12);
   } catch {
-    return 'zovio-v1.1.32';
+    return 'zovio-v1.1.33';
   }
 }
 
@@ -2803,17 +2803,32 @@ function sanitizeChannelLinks(rawLinks) {
 }
 
 app.patch('/api/chats/:id', auth, wrap(async (req, res) => {
-  const chat = loadChat(req, res, { admin: true, types: ['group', 'channel'] });
-  if (!chat) return;
+  const rawChat = store.get('chats', req.params.id);
+  if (!rawChat || !rawChat.members?.includes(req.uid)) {
+    return res.status(404).json({ error: 'Chat not found' });
+  }
   const { name, description, emoji, settings, avatar, avatarColor, links } = req.body || {};
+  const isDmOrSelf = rawChat.type === 'dm' || rawChat.type === 'self';
+  if (!isDmOrSelf) {
+    const chat = loadChat(req, res, { admin: true, types: ['group', 'channel'] });
+    if (!chat) return;
+  }
+  const chat = rawChat;
   const patch = {};
-  if (name) patch.name = String(name).trim().slice(0, 64);
-  if (description !== undefined) patch.description = String(description).slice(0, 500);
-  if (emoji !== undefined) patch.emoji = String(emoji).slice(0, 8);
-  if (avatar !== undefined) patch.avatar = avatar ? String(avatar) : null;
-  if (avatarColor) patch.avatarColor = String(avatarColor).slice(0, 16);
-  if (links !== undefined) patch.links = sanitizeChannelLinks(links);
-  if (settings) patch.settings = { ...chat.settings, onlyAdmins: !!settings.onlyAdmins };
+  if (!isDmOrSelf) {
+    if (name) patch.name = String(name).trim().slice(0, 64);
+    if (description !== undefined) patch.description = String(description).slice(0, 500);
+    if (emoji !== undefined) patch.emoji = String(emoji).slice(0, 8);
+    if (avatar !== undefined) patch.avatar = avatar ? String(avatar) : null;
+    if (avatarColor) patch.avatarColor = String(avatarColor).slice(0, 16);
+    if (links !== undefined) patch.links = sanitizeChannelLinks(links);
+  }
+  if (settings && typeof settings === 'object') {
+    const nextSettings = { ...(chat.settings || {}) };
+    if (!isDmOrSelf && settings.onlyAdmins !== undefined) nextSettings.onlyAdmins = !!settings.onlyAdmins;
+    if (settings.advancedSecurity !== undefined) nextSettings.advancedSecurity = !!settings.advancedSecurity;
+    patch.settings = nextSettings;
+  }
   store.update('chats', chat.id, patch);
   if (name && name !== chat.name && chat.type === 'group') systemMsg(chat, `${req.user.name} renamed the group to “${patch.name}”`);
   if (avatar !== undefined && chat.type === 'group') systemMsg(chat, `${req.user.name} updated the group logo`);

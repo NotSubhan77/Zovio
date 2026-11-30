@@ -21,6 +21,12 @@ const ICONS = {
   send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>',
   clip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>',
   image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>',
+  imagePlus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7"/><line x1="16" y1="5" x2="22" y2="5"/><line x1="19" y1="2" x2="19" y2="8"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>',
+  undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>',
+  alignLeft: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" y1="6" x2="3" y2="6"/><line x1="15" y1="12" x2="3" y2="12"/><line x1="17" y1="18" x2="3" y2="18"/></svg>',
+  alignCenter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" y1="6" x2="3" y2="6"/><line x1="18" y1="12" x2="6" y2="12"/><line x1="20" y1="18" x2="4" y2="18"/></svg>',
+  alignRight: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="12" x2="9" y2="12"/><line x1="21" y1="18" x2="7" y2="18"/></svg>',
+  chevronDown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
   eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
   'eye-off': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>',
   eyeOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>',
@@ -1859,6 +1865,7 @@ async function loginWithGoogleFirebase() {
       isCompleted = true;
       stopPolling();
       try { window.fireuppNative?.focusWindow?.(); } catch (_) {}
+      try { window.ZovioAndroid?.bringToFront?.(); } catch (_) {}
 
       $('#authBusy').classList.remove('hidden');
       $('#authBusy').innerHTML = `<span class="spinner"></span> Welcome! Signing in as ${esc(data.email || 'user')}...`;
@@ -1891,7 +1898,7 @@ async function loginWithGoogleFirebase() {
           handleAuthSuccess(res.authData);
         }
       } catch (_) {}
-    }, 800);
+    }, 450);
 
     // Timeout after 3 minutes
     setTimeout(() => {
@@ -3122,7 +3129,7 @@ function connectWS() {
           }
           if (prevHash && prevHash !== msg.buildHash) {
             showInAppUpdatePrompt({
-              version: msg.version || '1.1.32',
+              version: msg.version || '1.1.33',
               buildHash: msg.buildHash,
               downloadUrl: window.location.origin + '/download/Zovio_Setup.exe?v=' + msg.buildHash
             });
@@ -3627,7 +3634,7 @@ const SETTINGS_FEATURE_INDEX = [
   { id: 'wifisync', title: 'Same-WiFi Phone ↔ PC Sync', desc: 'Automatically transfer local chats & media from phone to PC on same Wi-Fi', tab: 'devices', selector: '#lanSyncCard', keywords: 'wifi network sync transfer phone pc localdb peer' },
   { id: 'linkqr', title: 'Linked Devices & QR Scanner', desc: 'Scan a PC QR code from your phone or manage active desktop sessions', tab: 'devices', selector: '#linkedDevicesList', keywords: 'qr code link device desktop phone session unlink' },
   { id: 'ai', title: 'Zovio AI Usage, Plans & Gemini Key', desc: 'View your AI usage limit, upgrade your plan, or paste your own Gemini API key', tab: 'ai', selector: '#zovioAiSettingsCard', keywords: 'ai zovio gemini limit quota upgrade plan summarize pdf calendar api key' },
-  { id: 'update', title: 'Check for Updates (v1.1.32)', desc: 'Check if a newer Zovio version is ready and install in-app', tab: 'updates', selector: '#settingsUpdateCard', keywords: 'update version upgrade release install patch' },
+  { id: 'update', title: 'Check for Updates (v1.1.33)', desc: 'Check if a newer Zovio version is ready and install in-app', tab: 'updates', selector: '#settingsUpdateCard', keywords: 'update version upgrade release install patch' },
   { id: 'startup', title: 'Launch on Windows Startup', desc: 'Start Zovio automatically when Windows boots', tab: 'updates', selector: '#openAtLoginCheckbox', keywords: 'windows startup boot tray auto launch', desktopOnly: true },
   { id: 'winshare', title: 'Windows 11 Share & Context Menu', desc: 'Share files & links from Windows Share List or Explorer right-click', tab: 'updates', selector: '#winShareCard', keywords: 'windows share sendto context menu explorer file sharetarget', desktopOnly: true },
   { id: 'delete', title: 'Sign Out & Delete Account', desc: 'Sign out on this device or permanently delete your Zovio account', tab: 'account', selector: '#triggerDeleteModalBtn', keywords: 'delete remove account danger zone signout logout' }
@@ -3773,7 +3780,7 @@ async function renderProfileView(tab = currentSettingsTab) {
       return 'Usage limit, upgrade plans & Gemini key';
     }
     if (cat.id === 'updates') {
-      const v = localStorage.getItem('fireupp.installedVersion') || '1.1.32';
+      const v = localStorage.getItem('fireupp.installedVersion') || '1.1.33';
       return `Version v${v} · Auto-updates & startup`;
     }
     return cat.desc;
@@ -6013,12 +6020,12 @@ async function renderProfileView(tab = currentSettingsTab) {
             <span class="pill xs" id="gdriveStatusPill">Checking…</span>
           </div>
           <p class="muted xs" style="line-height:1.5;margin:4px 0 12px">
-            Incrementally encrypts only <strong>new</strong> media &amp; chat history with your personal E2EE vault key and uploads directly to your private Google Drive app folder.
+            Encrypts your media &amp; chat history with your personal E2EE vault key and saves directly to a visible <strong>My Drive / Zovio Backups</strong> folder in your Google Drive.
           </p>
           <div class="muted xs" id="gdriveBackupSummary" style="margin-bottom:12px;line-height:1.5;">Loading backup status…</div>
           <div class="row between align-center" style="gap:10px;flex-wrap:wrap;margin-bottom:12px;">
             <label for="gdriveScheduleSelect" class="xs" style="font-weight:600;">Auto-Backup Schedule</label>
-            <select id="gdriveScheduleSelect" class="input" style="max-width:230px;padding:6px 10px;font-size:12.5px;">
+            <select id="gdriveScheduleSelect" class="input" style="max-width:230px;padding:6px 10px;font-size:12.5px;" aria-label="Auto-Backup Schedule">
               <option value="7">Every 7 days (Recommended)</option>
               <option value="1">Daily</option>
               <option value="0">Manual only</option>
@@ -6027,20 +6034,21 @@ async function renderProfileView(tab = currentSettingsTab) {
           <div id="gdriveProgressWrap" class="hidden" style="margin-bottom:12px;">
             <div class="muted xs" id="gdriveProgressText" style="margin-bottom:6px;">Working…</div>
             <div style="height:6px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;">
-              <div id="gdriveProgressBar" style="height:100%;width:0%;background:linear-gradient(90deg,#10b981,#3b82f6);transition:width .2s ease;"></div>
+              <div id="gdriveProgressBar" style="height:100%;width:0%;background:#2563eb;transition:width .2s ease;"></div>
             </div>
           </div>
           <div id="gdriveApiHelpBox" class="hidden" style="margin-bottom:12px;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);font-size:12px;line-height:1.5;color:#fde68a;"></div>
-          <div class="row gap-s" style="flex-wrap:wrap;">
+          <div class="row gap-s mobile-btn-stack" style="flex-wrap:wrap;">
             <button type="button" class="btn primary sm" id="gdriveConnectBtn">Connect Google Drive</button>
             <button type="button" class="btn ghost sm" id="gdriveBackupNowBtn">Back Up Now</button>
             <button type="button" class="btn ghost sm" id="gdriveRestoreBtn">Restore from Drive</button>
+            <button type="button" class="btn ghost sm" id="gdriveOpenFolderBtn" style="display:none;">Open in Google Drive</button>
             <button type="button" class="btn ghost sm" id="gdriveDisconnectBtn" style="display:none;">Disconnect</button>
           </div>
-          <div class="row gap-s" style="flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
+          <div class="row gap-s mobile-btn-stack" style="flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
             <button type="button" class="btn ghost sm" id="exportOfflineBackupBtn">${icon('download')} Export .zovio File</button>
             <button type="button" class="btn ghost sm" id="importOfflineBackupBtn">${icon('file')} Import .zovio File</button>
-            <input type="file" id="importOfflineBackupInput" accept=".zovio" class="hidden">
+            <input type="file" id="importOfflineBackupInput" accept=".zovio,application/octet-stream,*/*" class="hidden">
           </div>
         </div>
       </div>
@@ -6139,6 +6147,7 @@ async function renderProfileView(tab = currentSettingsTab) {
     const gdriveConnectBtn = $('#gdriveConnectBtn', mainArea);
     const gdriveBackupNowBtn = $('#gdriveBackupNowBtn', mainArea);
     const gdriveRestoreBtn = $('#gdriveRestoreBtn', mainArea);
+    const gdriveOpenFolderBtn = $('#gdriveOpenFolderBtn', mainArea);
     const gdriveDisconnectBtn = $('#gdriveDisconnectBtn', mainArea);
 
     const setBackupProgress = (show, pct = 0, text = '') => {
@@ -6156,15 +6165,24 @@ async function renderProfileView(tab = currentSettingsTab) {
         gdrivePill.textContent = st.connected ? (st.due ? 'Backup Due' : (st.tokenValid ? 'Connected' : 'Linked')) : 'Not Connected';
       }
       if (gdriveConnectBtn) gdriveConnectBtn.textContent = st.connected ? 'Reconnect Google Drive' : 'Connect Google Drive';
+      if (gdriveOpenFolderBtn) {
+        gdriveOpenFolderBtn.style.display = st.folderId ? 'inline-flex' : 'none';
+        gdriveOpenFolderBtn.onclick = () => {
+          const folderUrl = `https://drive.google.com/drive/folders/${encodeURIComponent(st.folderId)}`;
+          if (window.openZovioExternal) window.openZovioExternal(folderUrl);
+          else if (window.fireuppNative?.openExternal) window.fireuppNative.openExternal(folderUrl);
+          else window.open(folderUrl, '_blank', 'noopener,noreferrer');
+        };
+      }
       if (gdriveDisconnectBtn) gdriveDisconnectBtn.style.display = st.connected ? 'inline-flex' : 'none';
       if (gdriveSummary) {
         if (!st.connected) {
-          gdriveSummary.textContent = 'Connect your Google account to keep encrypted chat & media backups safely synced across reinstalls.';
+          gdriveSummary.textContent = 'Connect your Google account to save encrypted backups to My Drive / Zovio Backups.';
         } else {
           const who = st.email ? `Account: ${st.email}` : 'Google Drive linked';
           const lastStr = st.lastBackupAt ? new Date(st.lastBackupAt).toLocaleString() : 'Never backed up yet';
           const nextStr = st.nextBackupAt ? new Date(st.nextBackupAt).toLocaleDateString() : 'Manual';
-          gdriveSummary.textContent = `${who} · Last backup: ${lastStr} · Synced: ${st.fileCount} file(s), ${st.chatCount} chat(s) · Next auto-backup: ${nextStr}`;
+          gdriveSummary.textContent = `${who} · Folder: My Drive / Zovio Backups · Last backup: ${lastStr} · Synced: ${st.fileCount} file(s), ${st.chatCount} chat(s) · Next auto-backup: ${nextStr}`;
         }
       }
     };
@@ -6309,7 +6327,7 @@ async function renderProfileView(tab = currentSettingsTab) {
       <div class="settings-pane-wrap">
         <div class="settings-pane-head">
           <h3>Zovio AI</h3>
-          <p class="muted xs">Powered exclusively by Google Gemini. Track your daily/monthly AI allowance, upgrade your plan, or paste your own Gemini API key for unlimited access.</p>
+          <p class="muted xs">Powered exclusively by Google Gemini. Track your daily and monthly AI allowance or upgrade your Zovio AI plan.</p>
         </div>
 
         <div class="prof-card glass-panel zai-settings-card" id="zovioAiSettingsCard" style="margin-top:14px">
@@ -6495,7 +6513,7 @@ async function renderProfileView(tab = currentSettingsTab) {
 
   // TAB: APP & UPDATES
   else if (tab === 'updates') {
-    const installedVer = localStorage.getItem('fireupp.installedVersion') || '1.1.32';
+    const installedVer = localStorage.getItem('fireupp.installedVersion') || '1.1.33';
     mainArea.innerHTML = `
       <div class="settings-pane-wrap">
         <div class="settings-pane-head">
@@ -8050,7 +8068,7 @@ function openCreateStatusModal(initialKind = 'image') {
         <button type="button" class="ig-round-btn" id="igCloseStudioBtn" title="Close Story Creator">${icon('close')}</button>
         <div class="ig-top-action-group">
           <button type="button" class="ig-round-btn ig-text-icon-btn" id="igTextModeBtn" title="Add Text"><span>Aa</span></button>
-          <button type="button" class="ig-round-btn" id="igOverlayPhotoBtn" title="Add Floating Picture Sticker">🖼️</button>
+          <button type="button" class="ig-round-btn" id="igOverlayPhotoBtn" title="Add Floating Picture Sticker">${icon('imagePlus')}</button>
           <button type="button" class="ig-round-btn" id="igStickersBtn" title="Stickers, Mentions & Widgets">${icon('smile')}</button>
           <button type="button" class="ig-round-btn" id="igFilterBtn" title="Photo Filters">${icon('sparkle')}</button>
           <button type="button" class="ig-round-btn" id="igGradientBtn" title="Change Background">${icon('palette')}</button>
@@ -8065,7 +8083,7 @@ function openCreateStatusModal(initialKind = 'image') {
       <div id="igDrawToolbar" class="ig-draw-toolbar hidden">
         <div class="row gap-xs align-center" style="justify-content:space-between;width:100%">
           <div class="row gap-xs align-center">
-            <button type="button" class="ig-round-btn sm" id="igDrawUndoBtn" title="Undo Stroke">↩</button>
+            <button type="button" class="ig-round-btn sm" id="igDrawUndoBtn" title="Undo Stroke">${icon('undo')}</button>
             <button type="button" class="ig-round-btn sm" id="igDrawClearBtn" title="Clear Drawing">${icon('trash')}</button>
             <input type="range" id="igDrawSizeRange" min="2" max="24" value="6" style="width:70px;accent-color:#ff5722" title="Brush Size">
           </div>
@@ -8113,7 +8131,7 @@ function openCreateStatusModal(initialKind = 'image') {
       <div id="igTextEditorOverlay" class="ig-text-editor-overlay hidden">
         <div class="ig-text-top-controls">
           <div class="ig-text-actions-left">
-            <button type="button" class="ig-round-btn ig-align-btn" id="igTextAlignBtn" title="Align Text">≡</button>
+            <button type="button" class="ig-round-btn ig-align-btn" id="igTextAlignBtn" title="Align Text">${icon('alignCenter')}</button>
             <button type="button" class="ig-style-pill-btn" id="igTextStyleBtn" title="Cycle Style: Badge, Solid, Glow, Plain">[Aa] Badge</button>
           </div>
           <div class="ig-font-carousel" id="igFontCarousel">
@@ -9198,7 +9216,7 @@ function openCreateStatusModal(initialKind = 'image') {
   $('#igTextAlignBtn', studio).onclick = () => {
     const nextIdx = (aligns.indexOf(currentAlign) + 1) % aligns.length;
     currentAlign = aligns[nextIdx];
-    $('#igTextAlignBtn', studio).textContent = currentAlign === 'left' ? '⫷' : currentAlign === 'right' ? '⫸' : '≡';
+    $('#igTextAlignBtn', studio).innerHTML = icon(currentAlign === 'left' ? 'alignLeft' : currentAlign === 'right' ? 'alignRight' : 'alignCenter');
     applyTextareaStyles();
   };
 
@@ -11267,7 +11285,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   const tbUpdateBtn = document.getElementById('tbUpdateBtn');
   if (tbUpdateBtn) {
     tbUpdateBtn.onclick = () => {
-      installInAppUpdate(S.latestUpdateInfo || { version: '1.1.32', buildHash: S.latestBuildHash || String(Date.now()) });
+      installInAppUpdate(S.latestUpdateInfo || { version: '1.1.33', buildHash: S.latestBuildHash || String(Date.now()) });
     };
   }
 
@@ -11389,7 +11407,7 @@ function showInAppUpdatePrompt(res, forceShow = false) {
         <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:rgba(16,185,129,0.2);color:#34d399;font-size:16px;">⚡</span>
         <div>
           <div>New Update Available</div>
-          <div style="font-size:11px;font-weight:600;color:#94a3b8;">Version ${esc(res.version || '1.1.32')} &bull; Ready to install</div>
+          <div style="font-size:11px;font-weight:600;color:#94a3b8;">Version ${esc(res.version || '1.1.33')} &bull; Ready to install</div>
         </div>
       </div>
       <button type="button" id="closeUpdateBanner" style="background:none;border:none;color:#94a3b8;font-size:16px;cursor:pointer;padding:2px 6px;" title="Dismiss">✕</button>
@@ -11448,7 +11466,7 @@ async function checkAppVersion(manualTrigger = false) {
       const banner = document.getElementById('appUpdateBanner');
       if (banner) banner.remove();
       if (manualTrigger) {
-        toast(`You are running the latest version of Zovio (v${res.version || '1.1.32'})!`, 'ok');
+        toast(`You are running the latest version of Zovio (v${res.version || '1.1.33'})!`, 'ok');
       }
     }
   } catch (_) {}
@@ -11952,6 +11970,25 @@ window.openStoragePlansModal = (highlightPlanId = 'pro') => {
       if (!p?.openAuthBrowser) return false;
       await p.openAuthBrowser({ url: String(url || '') });
       return true;
+    },
+    bringToFront: async () => {
+      const p = getMediaPlugin();
+      if (!p?.bringToFront) return false;
+      try {
+        await p.bringToFront();
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    openFileCommit: async (token, mime = '', title = '') => {
+      const p = getMediaPlugin();
+      if (!p?.openFileCommit) return { ok: false, unsupported: true };
+      return await p.openFileCommit({
+        token: String(token || ''),
+        mime: String(mime || '*/*'),
+        title: String(title || 'Open with')
+      });
     },
     shareBegin: async (opts = {}) => {
       const p = getMediaPlugin();
@@ -14523,4 +14560,197 @@ window.approvePairingQrPayload = approvePairingQrPayload;
     attachCameraZoomController,
     captureFullSensorCanvas
   };
+})();
+
+/* ==========================================================================
+   UNIVERSAL CUSTOM DROPDOWN SYSTEM (Replaces ALL native <select> menus!)
+   ========================================================================== */
+(function initUniversalCustomSelects() {
+  let activeMenu = null;
+  let activeBackdrop = null;
+  let activeTrigger = null;
+
+  function closeOpenSelectMenu() {
+    if (activeMenu) { try { activeMenu.remove(); } catch {} activeMenu = null; }
+    if (activeBackdrop) { try { activeBackdrop.remove(); } catch {} activeBackdrop = null; }
+    if (activeTrigger) {
+      activeTrigger.classList.remove('is-open');
+      activeTrigger.setAttribute('aria-expanded', 'false');
+      activeTrigger = null;
+    }
+  }
+
+  function syncTriggerLabel(sel, trigger) {
+    const lbl = trigger.querySelector('.zsel-label');
+    if (!lbl) return;
+    const opt = sel.options[sel.selectedIndex] || sel.options[0];
+    lbl.textContent = opt ? opt.textContent.trim() : '';
+  }
+
+  function openSelectMenu(sel, trigger) {
+    if (activeTrigger === trigger) {
+      closeOpenSelectMenu();
+      return;
+    }
+    closeOpenSelectMenu();
+    if (sel.disabled) return;
+
+    const isMobile = window.innerWidth <= 768;
+    const backdrop = document.createElement('div');
+    backdrop.className = isMobile ? 'zsel-backdrop is-sheet' : 'zsel-backdrop';
+    backdrop.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeOpenSelectMenu();
+    });
+    document.body.appendChild(backdrop);
+
+    const menu = document.createElement('div');
+    menu.className = isMobile ? 'zsel-menu is-sheet' : 'zsel-menu';
+    menu.setAttribute('role', 'listbox');
+
+    const titleText = sel.getAttribute('aria-label') || sel.title || '';
+    if (isMobile) {
+      const handle = document.createElement('div');
+      handle.className = 'zsel-sheet-handle';
+      menu.appendChild(handle);
+      if (titleText) {
+        const head = document.createElement('div');
+        head.className = 'zsel-sheet-title';
+        head.textContent = titleText;
+        menu.appendChild(head);
+      }
+    }
+
+    const list = document.createElement('div');
+    list.className = 'zsel-options';
+    const opts = Array.from(sel.options);
+    opts.forEach((opt) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'zsel-option' + (opt.value === sel.value ? ' is-active' : '');
+      item.disabled = opt.disabled;
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', opt.value === sel.value ? 'true' : 'false');
+      item.innerHTML = `<span class="zsel-opt-text">${esc(opt.textContent.trim())}</span>` +
+        (opt.value === sel.value ? `<span class="zsel-opt-check">${icon('check')}</span>` : '');
+      item.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const changed = sel.value !== opt.value;
+        sel.value = opt.value;
+        syncTriggerLabel(sel, trigger);
+        closeOpenSelectMenu();
+        if (changed) {
+          sel.dispatchEvent(new Event('input', { bubbles: true }));
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      });
+      list.appendChild(item);
+    });
+    menu.appendChild(list);
+    document.body.appendChild(menu);
+
+    if (!isMobile) {
+      const rect = trigger.getBoundingClientRect();
+      const menuW = Math.max(rect.width, 168);
+      menu.style.minWidth = `${Math.min(menuW, window.innerWidth - 20)}px`;
+      const mRect = menu.getBoundingClientRect();
+      let left = rect.left;
+      if (left + mRect.width > window.innerWidth - 10) {
+        left = Math.max(10, window.innerWidth - mRect.width - 10);
+      }
+      let top = rect.bottom + 6;
+      if (top + mRect.height > window.innerHeight - 10) {
+        top = Math.max(10, rect.top - mRect.height - 6);
+      }
+      menu.style.left = `${left}px`;
+      menu.style.top = `${top}px`;
+    }
+
+    trigger.classList.add('is-open');
+    trigger.setAttribute('aria-expanded', 'true');
+    activeMenu = menu;
+    activeBackdrop = backdrop;
+    activeTrigger = trigger;
+  }
+
+  function upgradeOneSelect(sel) {
+    if (!sel || sel.dataset.zselReady === '1' || sel.dataset.nativeSelect === '1' || sel.multiple) return;
+    sel.dataset.zselReady = '1';
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    const isCompact = sel.classList.contains('wb-text-font-select') ||
+      sel.classList.contains('msg-trans-select') ||
+      sel.classList.contains('focus-prio-select') ||
+      sel.classList.contains('task-prio-in');
+    trigger.className = 'zsel-trigger' + (isCompact ? ' is-compact' : '');
+    if (sel.id) trigger.dataset.forSelect = sel.id;
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+    if (sel.title) trigger.title = sel.title;
+    trigger.innerHTML = `<span class="zsel-label"></span><span class="zsel-chev">${icon('chevronDown')}</span>`;
+
+    syncTriggerLabel(sel, trigger);
+    sel.classList.add('zsel-native-hidden');
+    sel.insertAdjacentElement('afterend', trigger);
+
+    // Sync label when code updates select.value programmatically
+    const protoDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+    if (protoDesc && protoDesc.set && protoDesc.get) {
+      try {
+        Object.defineProperty(sel, 'value', {
+          configurable: true,
+          get() { return protoDesc.get.call(this); },
+          set(v) {
+            protoDesc.set.call(this, v);
+            syncTriggerLabel(sel, trigger);
+          }
+        });
+      } catch {}
+    }
+
+    sel.addEventListener('change', () => syncTriggerLabel(sel, trigger));
+    trigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      openSelectMenu(sel, trigger);
+    });
+  }
+
+  function upgradeCustomSelects(root = document) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('select:not([data-zsel-ready="1"])').forEach(upgradeOneSelect);
+  }
+
+  window.upgradeCustomSelects = upgradeCustomSelects;
+  window.closeCustomSelects = closeOpenSelectMenu;
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && activeMenu) closeOpenSelectMenu();
+  });
+  window.addEventListener('resize', () => {
+    if (activeMenu) closeOpenSelectMenu();
+  });
+
+  let rafPending = false;
+  const scheduleUpgrade = () => {
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(() => {
+      rafPending = false;
+      upgradeCustomSelects(document);
+    });
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      upgradeCustomSelects(document);
+      new MutationObserver(scheduleUpgrade).observe(document.body, { childList: true, subtree: true });
+    });
+  } else {
+    upgradeCustomSelects(document);
+    if (document.body) {
+      new MutationObserver(scheduleUpgrade).observe(document.body, { childList: true, subtree: true });
+    }
+  }
 })();

@@ -1119,6 +1119,11 @@ function openChatActionMenu(anchorEl, chatId, ev) {
       label: isMuted ? 'Unmute Notifications' : 'Mute Notifications'
     });
     items.push({
+      act: 'export',
+      icon: 'download',
+      label: c.settings?.advancedSecurity ? 'Export Chat (Protected)' : 'Export Chat'
+    });
+    items.push({
       act: 'clear',
       icon: 'refresh',
       label: 'Clear Chat History'
@@ -1140,6 +1145,11 @@ function openChatActionMenu(anchorEl, chatId, ev) {
       act: 'mute',
       icon: isMuted ? 'bell' : 'bellOff',
       label: isMuted ? 'Unmute Group' : 'Mute Group'
+    });
+    items.push({
+      act: 'export',
+      icon: 'download',
+      label: c.settings?.advancedSecurity ? 'Export Chat (Protected)' : 'Export Chat'
     });
     items.push({
       act: 'clear',
@@ -1245,6 +1255,7 @@ function openChatActionMenu(anchorEl, chatId, ev) {
     else if (act === 'accept') await acceptChatRequest(c.id);
     else if (act === 'friend' && peer) await toggleMarkFriend(peer.id);
     else if (act === 'mute') await toggleMuteChat(c.id);
+    else if (act === 'export') await exportChatHistory(c.id);
     else if (act === 'clear') await clearChatHistory(c.id);
     else if (act === 'block' && peer) await toggleBlockUser(peer.id);
     else if (act === 'leave') await removeGroupMember(c, S.user.id);
@@ -10355,6 +10366,27 @@ window.zovioSaveBlobFile = async function zovioSaveBlobFile(blobOrUrl, rawName, 
   }
 };
 
+window.zovioOpenNativeFile = async function zovioOpenNativeFile(blobOrUrl, rawName, rawMime) {
+  if (!window.ZovioAndroid?.isAvailable?.() || !window.ZovioAndroid?.shareBegin || !window.ZovioAndroid?.openFileCommit) {
+    return { ok: false, unsupported: true };
+  }
+  const blob = blobOrUrl instanceof Blob ? blobOrUrl : await (await fetch(blobOrUrl)).blob();
+  const mime = inferMimeFromFileName(rawName, rawMime || blob.type);
+  const extFromMime = (mime.split('/')[1] || 'bin').split(';')[0].replace(/[^a-z0-9]/gi, '');
+  const fileName = String(rawName || '').trim() || `zovio-file-${Date.now()}.${extFromMime || 'bin'}`;
+
+  const beg = await window.ZovioAndroid.shareBegin({ fileName, mimeType: mime });
+  if (!beg?.token) return { ok: false, error: beg?.error || 'Could not prepare native file' };
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const chunkBytes = 196608;
+  for (let off = 0; off < bytes.length; off += chunkBytes) {
+    const b64 = _bytesToBase64Chunk(bytes.subarray(off, Math.min(bytes.length, off + chunkBytes)));
+    const appRes = await window.ZovioAndroid.shareAppend(beg.token, b64);
+    if (appRes && appRes.ok === false) return { ok: false, error: appRes.error || 'Write failed' };
+  }
+  return await window.ZovioAndroid.openFileCommit(beg.token, mime, `Open ${fileName}`);
+};
+
 window._zovioDocCache = window._zovioDocCache || new Map();
 
 let _pdfJsPromise = null;
@@ -10685,10 +10717,11 @@ async function renderPptxIntoContainer(arrayBuf, container) {
   }
 }
 
-function openInChatDocPreview(chat, mid) {
-  const m = (S.msgs.get(chat?.id || S.activeChatId) || []).find(x => x.id === mid);
+async function openInChatDocPreview(chat, mid, opts = {}) {
+  const activeChat = chat || S.chats.get(S.activeChatId);
+  const m = (S.msgs.get(activeChat?.id || S.activeChatId) || []).find(x => x.id === mid);
   const cached = window._zovioDocCache.get(mid);
-  if (!cached) return downloadAttachment(chat, mid);
+  if (!cached) return downloadAttachment(activeChat, mid);
   const p = m?._plain || m?.body || {};
   const fileName = cached.name || p.name || 'Document';
   const ext = (fileName.split('.').pop() || '').toUpperCase().slice(0, 6) || 'FILE';
@@ -10700,6 +10733,23 @@ function openInChatDocPreview(chat, mid) {
   const isAudio = cached.isAudio;
   const isVideo = cached.isVideo;
   const isText = Boolean(cached.fullText !== undefined && cached.fullText !== null);
+  const advLocked = Boolean(activeChat?.settings?.advancedSecurity);
+
+  // On Android phone: open PDF / Office / general documents in the phone's installed native reader app
+  // (unless Advanced Chat Security is enabled for this chat, which keeps files strictly inside Zovio).
+  if (
+    !opts.forceBuiltIn &&
+    !advLocked &&
+    !isImage && !isAudio && !isVideo &&
+    window.ZovioAndroid?.isAvailable?.() &&
+    typeof window.zovioOpenNativeFile === 'function'
+  ) {
+    try {
+      const res = await window.zovioOpenNativeFile(cached.url, fileName, cached.mime || p.mime || '');
+      if (res?.ok) return;
+    } catch (_) {}
+  }
+
   const badgeCls = isPdf ? 'is-pdf' : (isDocx ? 'is-docx' : (isXlsx ? 'is-xlsx' : (isPptx ? 'is-pptx' : '')));
 
   let viewerHtml = '';
@@ -10746,8 +10796,10 @@ function openInChatDocPreview(chat, mid) {
           <span class="muted xs" style="font-variant-numeric:tabular-nums">${metaSub}</span>
         </div>
         <div class="row gap-xs">
-          <button type="button" class="btn ghost sm" id="docPrevShareBtn">${icon('share')} <span>Share</span></button>
-          <button type="button" class="btn primary sm" id="docPrevSaveBtn">${icon('download')} <span>Save</span></button>
+          ${advLocked ? `<span class="pill xs" title="Advanced Chat Security is on — saving and sharing externally is disabled">${icon('shieldCheck')} Protected</span>` : `
+            <button type="button" class="btn ghost sm" id="docPrevShareBtn">${icon('share')} <span>Share</span></button>
+            <button type="button" class="btn primary sm" id="docPrevSaveBtn">${icon('download')} <span>Save</span></button>
+          `}
         </div>
       </div>
       <div class="wa-doc-modal-body">${viewerHtml}</div>
@@ -10755,8 +10807,10 @@ function openInChatDocPreview(chat, mid) {
   `, mbox => {
     mbox.closest('.modal-box, .modal')?.classList.add('wa-doc-preview-modal');
     hydrateIcons(mbox);
-    $('#docPrevSaveBtn', mbox).onclick = () => window.zovioSaveBlobFile(cached.url, fileName, cached.mime || '');
-    $('#docPrevShareBtn', mbox).onclick = () => shareChatMessage(chat, m || mid);
+    const saveBtn = $('#docPrevSaveBtn', mbox);
+    if (saveBtn) saveBtn.onclick = () => window.zovioSaveBlobFile(cached.url, fileName, cached.mime || '');
+    const shareBtn = $('#docPrevShareBtn', mbox);
+    if (shareBtn) shareBtn.onclick = () => shareChatMessage(activeChat, m || mid);
 
     const getBytes = async () => {
       if (cached.rawBytes) return cached.rawBytes;
@@ -10916,10 +10970,28 @@ async function downloadAttachment(chat, mid, opts = {}) {
       }
     }
 
-    await window.zovioSaveBlobFile(url, fileName, p.mime || '');
+    const advLocked = Boolean(chat?.settings?.advancedSecurity);
+    if (opts.forceSaveOnly && advLocked) {
+      toast('Downloads disabled — Advanced Chat Security is on for this chat', 'warn');
+      return;
+    }
 
-    // Automatically open WhatsApp-style in-chat document preview after downloading previewable files
-    if (m.kind === 'file' && !opts.forceSaveOnly && (isPdf || isDocx || isXlsx || isPptx || isImage || isTextLike || isAudio || isVideo)) {
+    if (!advLocked) {
+      await window.zovioSaveBlobFile(url, fileName, p.mime || '');
+    } else {
+      toast('Loaded inside Zovio (Advanced Chat Security blocks saving to device)', 'ok');
+    }
+
+    // On Android phones, leave the WhatsApp-style inline thumbnail right in the chat bubble so
+    // tapping the thumbnail launches the phone's installed native PDF/document reader.
+    // On Desktop / Web, open the built-in full-screen reader automatically.
+    const isAndroidNative = Boolean(window.ZovioAndroid?.isAvailable?.());
+    if (
+      m.kind === 'file' &&
+      !opts.forceSaveOnly &&
+      !isAndroidNative &&
+      (isPdf || isDocx || isXlsx || isPptx || isImage || isTextLike || isAudio || isVideo)
+    ) {
       openInChatDocPreview(chat, mid);
     }
   } catch (e) {
@@ -10938,8 +11010,128 @@ function _bytesToBase64Chunk(uint8) {
   return btoa(bin);
 }
 
+async function toggleAdvancedChatSecurity(chatId) {
+  const c = S.chats.get(chatId);
+  if (!c) return;
+  const nextVal = !Boolean(c.settings?.advancedSecurity);
+  try {
+    const updated = await api(`/api/chats/${c.id}`, {
+      method: 'PATCH',
+      body: { settings: { ...(c.settings || {}), advancedSecurity: nextVal } }
+    });
+    const merged = { ...c, ...updated, settings: { ...(c.settings || {}), ...(updated?.settings || {}), advancedSecurity: nextVal } };
+    S.chats.set(c.id, merged);
+    toast(
+      nextVal
+        ? 'Advanced Chat Security enabled — chat export and device downloads are blocked'
+        : 'Advanced Chat Security disabled',
+      nextVal ? 'ok' : ''
+    );
+    renderConvoHead();
+    renderInfoPane({ skipBgRefresh: true });
+  } catch (err) {
+    toast(err?.message || 'Could not update chat security setting', 'err');
+  }
+}
+
+async function exportChatHistory(chatId) {
+  const c = S.chats.get(chatId || S.activeChatId);
+  if (!c) return;
+  if (c.settings?.advancedSecurity) {
+    toast('Chat export is disabled — Advanced Chat Security is enabled for this chat', 'warn');
+    return;
+  }
+  const d = chatDisplay(c);
+  const title = d.title || 'Zovio Chat';
+
+  showModal(`Export "${title}"`, `
+    <div class="col gap-s">
+      <p class="muted xs" style="line-height:1.5;margin:0">
+        Export decrypted messages from this conversation to your device. Choose a format below:
+      </p>
+      <div class="col gap-xs" style="margin-top:4px">
+        <button type="button" class="btn primary" id="expChatTxtBtn" style="width:100%;justify-content:center">${icon('file')} Export Readable Transcript (.txt)</button>
+        <button type="button" class="btn ghost" id="expChatJsonBtn" style="width:100%;justify-content:center">${icon('download')} Export Structured Archive (.json)</button>
+      </div>
+    </div>
+  `, mbox => {
+    hydrateIcons(mbox);
+    const runExport = async (fmt) => {
+      const liveChat = S.chats.get(c.id) || c;
+      if (liveChat.settings?.advancedSecurity) {
+        toast('Chat export is disabled — Advanced Chat Security is enabled for this chat', 'warn');
+        closeModal();
+        return;
+      }
+      const btn = fmt === 'txt' ? $('#expChatTxtBtn', mbox) : $('#expChatJsonBtn', mbox);
+      if (btn) { btn.disabled = true; btn.textContent = 'Preparing export…'; }
+      try {
+        // Ensure messages are loaded & decrypted
+        let list = S.msgs.get(c.id);
+        if (!list || !list.length) {
+          const raw = await api(`/api/chats/${c.id}/messages`).catch(() => []);
+          list = Array.isArray(raw) ? raw : [];
+          for (const m of list) {
+            if (typeof decryptMsg === 'function') await decryptMsg(liveChat, m).catch(() => {});
+          }
+          S.msgs.set(c.id, list);
+        }
+        const active = list.filter(m => m && !m.deleted && !m.deletedForEveryone);
+        const safeTitle = title.replace(/[^a-z0-9_-]+/gi, '_').replace(/^_+|_+$/g, '').slice(0, 48) || 'chat';
+        const stamp = new Date().toISOString().slice(0, 10);
+
+        const resolveSender = (uid) => {
+          if (uid === S.user?.id) return S.user?.name || 'You';
+          const u = S.users.get(uid);
+          return u?.name || u?.username || 'Member';
+        };
+
+        const rows = active.map(m => {
+          const p = m._plain || m.body || {};
+          const when = m.ts ? new Date(m.ts).toISOString().replace('T', ' ').slice(0, 16) : '';
+          const sender = resolveSender(m.senderId);
+          let content = '';
+          if (m.kind === 'text' || p.text) content = String(p.text || m.decryptedText || '').trim();
+          else if (m.kind === 'image') content = `[Photo${p.caption ? `: ${p.caption}` : ''}]`;
+          else if (m.kind === 'video') content = `[Video${p.caption ? `: ${p.caption}` : ''}]`;
+          else if (m.kind === 'audio' || m.kind === 'voice') content = `[Voice Note]`;
+          else if (m.kind === 'file') content = `[File: ${p.name || 'Document'}]`;
+          else if (m.kind === 'poll') content = `[Poll: ${p.question || ''}]`;
+          else if (m.kind === 'location') content = `[Location: ${p.lat}, ${p.lng}]`;
+          else content = `[${m.kind || 'message'}]`;
+          return { id: m.id, ts: m.ts, time: when, sender, kind: m.kind, text: content };
+        });
+
+        let blob, fileName, mime;
+        if (fmt === 'json') {
+          blob = new Blob([JSON.stringify({ app: 'Zovio', chatId: c.id, title, exportedAt: new Date().toISOString(), messageCount: rows.length, messages: rows }, null, 2)], { type: 'application/json' });
+          fileName = `zovio-chat-${safeTitle}-${stamp}.json`;
+          mime = 'application/json';
+        } else {
+          const header = `Zovio Chat Export — ${title}\nExported: ${new Date().toLocaleString()}\nMessages: ${rows.length}\n${'─'.repeat(48)}\n\n`;
+          const body = rows.map(r => `[${r.time}] ${r.sender}: ${r.text}`).join('\n');
+          blob = new Blob([header + body + '\n'], { type: 'text/plain;charset=utf-8' });
+          fileName = `zovio-chat-${safeTitle}-${stamp}.txt`;
+          mime = 'text/plain';
+        }
+        await window.zovioSaveBlobFile(blob, fileName, mime);
+        closeModal();
+      } catch (err) {
+        toast(err?.message || 'Chat export failed', 'err');
+        if (btn) btn.disabled = false;
+      }
+    };
+    $('#expChatTxtBtn', mbox).onclick = () => runExport('txt');
+    $('#expChatJsonBtn', mbox).onclick = () => runExport('json');
+  });
+}
+
 async function shareChatMessage(chat, msgOrId) {
   const c = chat || S.chats.get(S.activeChatId);
+  if (c?.settings?.advancedSecurity) {
+    toast('Sharing externally is disabled — Advanced Chat Security is on for this chat', 'warn');
+    return;
+  }
   const m = typeof msgOrId === 'string'
     ? (S.msgs.get(c?.id || S.activeChatId) || []).find(x => x.id === msgOrId)
     : msgOrId;
@@ -13302,6 +13494,22 @@ function renderInfoPane(opts = {}) {
       <span class="zovio-toggle-switch ${checked ? 'on' : ''}" aria-hidden="true"><span class="zovio-toggle-knob"></span></span>
     </button>`;
 
+  const isAdvSec = Boolean(c.settings?.advancedSecurity);
+  const canToggleAdvSec = c.type === 'dm' || c.type === 'self' || (c.type === 'group' && amAdmin);
+  const advSecurityBlock = (c.type === 'dm' || c.type === 'group' || c.type === 'self') ? `
+    <div class="info-card">
+      <div class="row between align-center" style="margin-bottom:4px">
+        <strong class="row gap-xs align-center">${icon('shieldCheck')} <span>Advanced Chat Security</span></strong>
+        <span class="pill xs ${isAdvSec ? 'green' : ''}">${isAdvSec ? 'On' : 'Off'}</span>
+      </div>
+      <p class="muted xs" style="margin:0 0 8px;line-height:1.45">
+        When enabled, nobody in this chat can export chat history or save attachments to their device.
+      </p>
+      ${canToggleAdvSec
+        ? infoToggleRow('infoAdvSecurityBtn', 'shieldCheck', 'Block Export & Downloads', isAdvSec)
+        : `<div class="muted xs">${isAdvSec ? 'Enabled by a group admin' : 'Only group admins can change this setting'}</div>`}
+    </div>` : '';
+
   let settingsSection = '';
   if (c.type === 'dm' && peer) {
     settingsSection = `
@@ -13315,7 +13523,8 @@ function renderInfoPane(opts = {}) {
           ${infoToggleRow('infoLockChatBtn', isChatLocked(c.id) ? 'lock' : 'unlock', 'Lock Chat', Boolean(isChatLocked(c.id)))}
           ${infoToggleRow('infoHideChatBtn', isChatHidden(c.id) ? 'eyeOff' : 'eye', 'Hide Chat', Boolean(isChatHidden(c.id)))}
         </div>
-      </div>`;
+      </div>
+      ${advSecurityBlock}`;
   } else if (c.type === 'group') {
     settingsSection = `
       <div class="info-card">
@@ -13326,7 +13535,8 @@ function renderInfoPane(opts = {}) {
           ${infoToggleRow('infoLockChatBtn', isChatLocked(c.id) ? 'lock' : 'unlock', 'Lock Chat', Boolean(isChatLocked(c.id)))}
           ${infoToggleRow('infoHideChatBtn', isChatHidden(c.id) ? 'eyeOff' : 'eye', 'Hide Chat', Boolean(isChatHidden(c.id)))}
         </div>
-      </div>`;
+      </div>
+      ${advSecurityBlock}`;
   } else if (c.type === 'channel') {
     settingsSection = `
       <div class="info-card">
@@ -13347,7 +13557,8 @@ function renderInfoPane(opts = {}) {
           ${infoToggleRow('infoLockChatBtn', isChatLocked(c.id) ? 'lock' : 'unlock', 'Lock Chat', Boolean(isChatLocked(c.id)))}
           ${infoToggleRow('infoHideChatBtn', isChatHidden(c.id) ? 'eyeOff' : 'eye', 'Hide Chat', Boolean(isChatHidden(c.id)))}
         </div>
-      </div>`;
+      </div>
+      ${advSecurityBlock}`;
   }
 
   const channelLinks = Array.isArray(c.links) ? c.links : [];
@@ -13471,6 +13682,10 @@ function renderInfoPane(opts = {}) {
   const bottomActionsSection = `
     <div class="info-card" style="margin-top:auto">
       <div class="col gap-xs">
+        <button type="button" class="info-action-row ${isAdvSec ? 'is-locked-action' : ''}" id="infoExportChatBtn">
+          <span class="row gap-xs" style="align-items:center">${icon('download')} <span>Export Chat</span></span>
+          ${isAdvSec ? `<span class="pill xs">${icon('lock')} Blocked</span>` : `<span class="muted xs">TXT / JSON ›</span>`}
+        </button>
         <button type="button" class="info-action-row" id="infoClearChatBtn">
           <span class="row gap-xs" style="align-items:center">${icon('refresh')} <span>Clear History</span></span>
         </button>
@@ -13586,6 +13801,8 @@ function renderInfoPane(opts = {}) {
   if ($('#infoMuteToggleBtn', pane)) $('#infoMuteToggleBtn', pane).onclick = () => toggleMuteChat(c.id);
   if ($('#infoLockChatBtn', pane)) $('#infoLockChatBtn', pane).onclick = () => toggleLockChat(c.id);
   if ($('#infoHideChatBtn', pane)) $('#infoHideChatBtn', pane).onclick = () => toggleHideChat(c.id);
+  if ($('#infoAdvSecurityBtn', pane)) $('#infoAdvSecurityBtn', pane).onclick = () => toggleAdvancedChatSecurity(c.id);
+  if ($('#infoExportChatBtn', pane)) $('#infoExportChatBtn', pane).onclick = () => exportChatHistory(c.id);
   if ($('#infoClearChatBtn', pane)) $('#infoClearChatBtn', pane).onclick = () => clearChatHistory(c.id);
   if ($('#infoBlockToggleBtn', pane)) $('#infoBlockToggleBtn', pane).onclick = () => peer && toggleBlockUser(peer.id);
   if ($('#infoDeleteChatBtn', pane)) $('#infoDeleteChatBtn', pane).onclick = () => deleteOrLeaveChat(c.id);
