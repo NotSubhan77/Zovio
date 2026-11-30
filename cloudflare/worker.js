@@ -13,7 +13,7 @@
  */
 import { DurableObject } from "cloudflare:workers";
 
-const APP_VERSION = "1.1.24";
+const APP_VERSION = "1.1.32";
 const DEFAULT_RAZORPAY_TEST_KEY_ID = "rzp_test_TzXvVUr1oeHz60";
 const PAYMENT_ID_RE = /^pay_[A-Za-z0-9]{10,24}$/;
 const ORDER_ID_RE = /^order_[A-Za-z0-9]{10,24}$/;
@@ -80,7 +80,7 @@ const ZOVIO_AI_PLANS = {
       "5 Zovio AI requests / day (40 / month)",
       "Chat assistant, smart replies, and summaries",
       "Calendar ticket and event extraction",
-      "Unlimited anytime with your own Gemini API key",
+      "Powered by Google Gemini — built right into Zovio",
     ],
   },
   ai_plus: {
@@ -92,9 +92,9 @@ const ZOVIO_AI_PLANS = {
     badge: "Popular",
     features: [
       "150 Zovio AI requests / day (2,500 / month)",
-      "Powered by Google Gemini — no personal API key needed",
+      "Powered by Google Gemini 3.8 Flash",
       "Full PDF & Ticket Vision Analysis",
-      "Notes Writer, Study Flashcards & Chat Assistant",
+      "Notes Writer, Study Guides & Chat Assistant",
     ],
   },
   ai_pro: {
@@ -107,8 +107,8 @@ const ZOVIO_AI_PLANS = {
     features: [
       "600 Zovio AI requests / day (12,000 / month)",
       "Heavy Study, Large PDFs, Ticket Scans & Chats",
-      "Priority Google Gemini Engine Quota",
-      "Also supports your own Gemini key anytime",
+      "Priority Google Gemini 3.8 Flash Quota",
+      "Full Workspace, Chat & Calendar AI Suite",
     ],
   },
 };
@@ -122,9 +122,11 @@ function corsHeaders(origin = "*") {
   return {
     "Access-Control-Allow-Origin": origin || "*",
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Zovio-Gemini-Key, X-Zovio-Linked-Device, X-Zovio-Seed-Secret",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Zovio-Linked-Device, X-Zovio-Seed-Secret",
     "Vary": "Origin",
     "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
   };
 }
 
@@ -168,8 +170,10 @@ function b64urlDecode(b64) {
   return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 }
 
+const TOKEN_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+
 async function signToken(uid, secret) {
-  const payload = b64urlEncode(JSON.stringify({ uid, iat: now() }));
+  const payload = b64urlEncode(JSON.stringify({ uid, iat: now(), exp: now() + TOKEN_TTL_MS }));
   const sig = await hmacSha256Hex(secret, payload);
   return `${payload}.${sig}`;
 }
@@ -183,6 +187,7 @@ async function verifyToken(token, secret) {
   if (!timingSafeEqual(expected, sig)) return null;
   try {
     const data = JSON.parse(b64urlDecode(payload));
+    if (data?.exp && Number(data.exp) < now()) return null;
     return data?.uid || null;
   } catch {
     return null;
@@ -222,22 +227,66 @@ function genMeetingCode() {
   return `${s.slice(0, 3)}-${s.slice(3, 7)}-${s.slice(7)}`;
 }
 
-async function callGemini(apiKey, prompt, systemInstruction = "") {
-  const model = "gemini-2.5-flash";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+function stripDraftPreamble(text) {
+  let out = String(text || "").trim();
+  // Remove leading markdown heading/label like "Drafted Reply:", "Suggested Reply:", "Here's a drafted reply:"
+  out = out.replace(/^(?:#{1,4}\s*)?(?:\*{1,2})?(?:here(?:'s| is)\s+(?:a\s+|your\s+)?(?:friendly|natural|polished|quick|short|suggested|drafted|rewritten|revised|direct)?\s*(?:draft(?:ed)?\s+)?(?:reply|response|message)|drafted\s+reply|suggested\s+reply|reply\s+draft|rewritten\s+message|revised\s+message)(?:\*{1,2})?\s*[:\-—]*\s*\n*/i, "").trim();
+  // Remove wrapping quotes if entire reply is wrapped in matching quotes
+  if ((out.startsWith('"') && out.endsWith('"')) || (out.startsWith("'") && out.endsWith("'"))) {
+    const inner = out.slice(1, -1).trim();
+    if (inner && !inner.includes(out[0])) out = inner;
+  }
+  return out.trim();
+}
+
+const GEMINI_MODELS = [
+  "gemini-flash-lite-latest",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-3.5-flash",
+  "gemini-flash-latest",
+  "gemini-3.8-flash",
+  "gemini-2.5-flash-lite",
+];
+
+async function callGemini(apiKey, prompt, systemInstruction = "", extraParts = []) {
+  const parts = [{ text: String(prompt || "") }, ...(Array.isArray(extraParts) ? extraParts : [])];
   const body = {
-    contents: [{ role: "user", parts: [{ text: String(prompt || "") }] }],
+    contents: [{ role: "user", parts }],
     ...(systemInstruction ? { systemInstruction: { parts: [{ text: systemInstruction }] } } : {}),
   };
-  const r = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const j = await r.json().catch(() => null);
-  if (!r.ok) throw new Error(j?.error?.message || `Gemini HTTP ${r.status}`);
-  const text = (j?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("\n").trim();
-  return { text, model };
+  let lastErr = null;
+  for (const model of GEMINI_MODELS) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).catch((err) => ({ ok: false, status: 503, _err: err }));
+    if (r._err) {
+      lastErr = r._err;
+      continue;
+    }
+    const j = await r.json().catch(() => null);
+    if (r.ok) {
+      const text = (j?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("\n").trim();
+      return { text, model };
+    }
+    const msg = j?.error?.message || `Gemini HTTP ${r.status}`;
+    lastErr = new Error(msg);
+    // Automatically fall back to next healthy Gemini model on 404, 429, 500, 503, or demand spikes
+    if (
+      r.status === 404 ||
+      r.status === 429 ||
+      r.status === 500 ||
+      r.status === 503 ||
+      /no longer available|not found|deprecated|unsupported|high demand|overloaded|unavailable|quota|resource exhausted/i.test(msg)
+    ) {
+      continue;
+    }
+    throw lastErr;
+  }
+  throw lastErr || new Error("Gemini AI service temporarily unavailable. Please try again in a moment.");
 }
 
 /**
@@ -270,12 +319,35 @@ export class ZovioRealtimeHub extends DurableObject {
           expires_at INTEGER NOT NULL,
           PRIMARY KEY (kind, id)
         );
+        CREATE TABLE IF NOT EXISTS consumed_payments (
+          payment_id TEXT PRIMARY KEY,
+          uid TEXT NOT NULL,
+          plan_id TEXT NOT NULL,
+          amount_inr INTEGER NOT NULL,
+          consumed_at INTEGER NOT NULL
+        );
       `);
     });
+    this._rateMap = new Map();
+  }
+
+  checkRateLimit(key, maxReqs = 30, windowMs = 60000) {
+    const t = now();
+    let entry = this._rateMap.get(key);
+    if (!entry || entry.resetAt <= t) {
+      entry = { count: 1, resetAt: t + windowMs };
+      this._rateMap.set(key, entry);
+      if (this._rateMap.size > 2000) {
+        for (const [k, v] of this._rateMap) if (v.resetAt <= t) this._rateMap.delete(k);
+      }
+      return true;
+    }
+    entry.count += 1;
+    return entry.count <= maxReqs;
   }
 
   getSecret() {
-    return String(this.env.JWT_SECRET || this.env.TOKEN_SECRET || "zovio-cf-edge-jwt-v1-secret-2026");
+    return String(this.env.SESSION_SECRET || this.env.JWT_SECRET || this.env.TOKEN_SECRET || "zovio-cf-edge-jwt-v1-secret-2026").trim();
   }
 
   getRazorpay() {
@@ -283,6 +355,210 @@ export class ZovioRealtimeHub extends DurableObject {
     const keySecret = String(this.env.RAZORPAY_KEY_SECRET || "").trim();
     const testMode = !keyId || keyId.startsWith("rzp_test_");
     return { keyId, keySecret, testMode, serverOrderEnabled: Boolean(keyId && keySecret) };
+  }
+
+  // ---- Backblaze B2 Native Client (Snapshot Restore + Legacy Media Chunk Fallback) ----
+  async authorizeB2(force = false) {
+    const keyId = String(this.env.B2_KEY_ID || this.env.S3_ACCESS_KEY_ID || "").trim();
+    const appKey = String(this.env.B2_APP_KEY || this.env.S3_SECRET_ACCESS_KEY || "").trim();
+    const bucket = String(this.env.B2_BUCKET || this.env.S3_BUCKET || "").trim();
+    if (!keyId || !appKey || !bucket) return null;
+    if (!force && this._b2Auth && this._b2Auth.expiresAt > now()) return this._b2Auth;
+    const basic = btoa(`${keyId}:${appKey}`);
+    const resp = await fetch("https://api.backblazeb2.com/b2api/v2/b2_authorize_account", {
+      method: "GET",
+      headers: { Authorization: `Basic ${basic}` },
+    });
+    if (!resp.ok) throw new Error(`B2 authorize failed (${resp.status})`);
+    const data = await resp.json();
+    this._b2Auth = {
+      authorizationToken: data.authorizationToken,
+      downloadUrl: data.downloadUrl,
+      apiUrl: data.apiUrl,
+      bucket,
+      expiresAt: now() + 6 * 3600 * 1000,
+    };
+    return this._b2Auth;
+  }
+
+  async b2Download(objKey) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const auth = await this.authorizeB2(attempt > 0);
+      if (!auth) return null;
+      const url = `${auth.downloadUrl}/file/${encodeURIComponent(auth.bucket)}/${objKey}`;
+      const resp = await fetch(url, {
+        method: "GET",
+        headers: { Authorization: auth.authorizationToken },
+      });
+      if (resp.status === 401 && attempt === 0) {
+        this._b2Auth = null;
+        continue;
+      }
+      if (resp.status === 404 || !resp.ok) return null;
+      return resp;
+    }
+    return null;
+  }
+
+  // ---- Firebase Firestore REST Fallback (RS256 Service Account JWT via WebCrypto) ----
+  async getFirestoreToken() {
+    const email = String(this.env.FIREBASE_CLIENT_EMAIL || "").trim();
+    const rawKey = String(this.env.FIREBASE_PRIVATE_KEY || "").replace(/\\n/g, "\n").trim();
+    if (!email || !rawKey) return null;
+    const pemBody = rawKey.replace(/-----BEGIN [^-]+-----/g, "").replace(/-----END [^-]+-----/g, "").replace(/\s+/g, "");
+    const bin = atob(pemBody);
+    const der = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) der[i] = bin.charCodeAt(i);
+    const key = await crypto.subtle.importKey("pkcs8", der.buffer, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+    const iat = Math.floor(Date.now() / 1000);
+    const header = b64urlEncode(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+    const claim = b64urlEncode(JSON.stringify({
+      iss: email,
+      scope: "https://www.googleapis.com/auth/datastore",
+      aud: "https://oauth2.googleapis.com/token",
+      iat,
+      exp: iat + 3600,
+    }));
+    const sigBuf = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(`${header}.${claim}`));
+    let sigBin = "";
+    for (const b of new Uint8Array(sigBuf)) sigBin += String.fromCharCode(b);
+    const sig = btoa(sigBin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    const tokResp = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${header}.${claim}.${sig}`,
+    });
+    if (!tokResp.ok) throw new Error(`Google OAuth token failed (${tokResp.status})`);
+    const tokJson = await tokResp.json();
+    return tokJson.access_token || null;
+  }
+
+  decodeFirestoreVal(v) {
+    if (!v || typeof v !== "object") return null;
+    if ("nullValue" in v) return null;
+    if ("booleanValue" in v) return Boolean(v.booleanValue);
+    if ("integerValue" in v) return Number(v.integerValue);
+    if ("doubleValue" in v) return Number(v.doubleValue);
+    if ("stringValue" in v) return String(v.stringValue);
+    if ("timestampValue" in v) return Date.parse(v.timestampValue) || v.timestampValue;
+    if ("arrayValue" in v) return (v.arrayValue?.values || []).map((x) => this.decodeFirestoreVal(x));
+    if ("mapValue" in v) {
+      const out = {};
+      for (const [k, val] of Object.entries(v.mapValue?.fields || {})) out[k] = this.decodeFirestoreVal(val);
+      return out;
+    }
+    return null;
+  }
+
+  async loadFirestoreSnapshot(dbId) {
+    const projectId = String(this.env.FIREBASE_PROJECT_ID || "fireupp-d5c92").trim();
+    const token = await this.getFirestoreToken();
+    if (!token) return null;
+    const cols = ["users", "chats", "messages", "workspace", "meetings", "files", "statuses", "calls"];
+    const result = {};
+    let total = 0;
+    for (const col of cols) {
+      const items = [];
+      let pageToken = "";
+      for (let page = 0; page < 20; page++) {
+        const u = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/${encodeURIComponent(dbId)}/documents/${encodeURIComponent(col)}?pageSize=300${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`;
+        const r = await fetch(u, { headers: { Authorization: `Bearer ${token}` } });
+        if (!r.ok) break;
+        const data = await r.json();
+        for (const doc of (data.documents || [])) {
+          const id = doc.name.split("/").pop();
+          const obj = { id };
+          for (const [k, val] of Object.entries(doc.fields || {})) obj[k] = this.decodeFirestoreVal(val);
+          if (!obj.id) obj.id = id;
+          items.push(obj);
+        }
+        if (!data.nextPageToken) break;
+        pageToken = data.nextPageToken;
+      }
+      result[col] = items;
+      total += items.length;
+    }
+    return total > 0 ? result : null;
+  }
+
+  async ensureMigratedFromCloud(force = false) {
+    const meta = this.getDoc("_meta", "cloud_restore_v1");
+    if (meta?.done && !force) return meta;
+    if (this._migrationPromise && !force) return this._migrationPromise;
+    this._migrationPromise = (async () => {
+      const colsList = ["users", "chats", "messages", "workspace", "meetings", "files", "statuses", "calls"];
+      let cols = null;
+      let source = "none";
+      const errors = [];
+
+      // 1. Try Backblaze B2 Primary Snapshot first (`snapshots/zovio_primary.json.gz`)
+      try {
+        const resp = await this.b2Download("snapshots/zovio_primary.json.gz");
+        if (resp && resp.body) {
+          const decompressed = resp.body.pipeThrough(new DecompressionStream("gzip"));
+          const parsed = await new Response(decompressed).json();
+          const candidate = parsed?.collections || parsed;
+          if (candidate && Array.isArray(candidate.users) && candidate.users.length > 0) {
+            cols = candidate;
+            source = "backblaze-b2-snapshot";
+          }
+        }
+      } catch (err) {
+        errors.push(`b2: ${err?.message || err}`);
+      }
+
+      // 2. Fallback to Firebase Firestore (`fireupp-db`, then `(default)`)
+      if (!cols) {
+        for (const dbId of ["fireupp-db", "(default)"]) {
+          try {
+            const fsCols = await this.loadFirestoreSnapshot(dbId);
+            if (fsCols && Array.isArray(fsCols.users) && fsCols.users.length > 0) {
+              cols = fsCols;
+              source = `firestore:${dbId}`;
+              break;
+            }
+          } catch (err) {
+            errors.push(`firestore(${dbId}): ${err?.message || err}`);
+          }
+        }
+      }
+
+      if (!cols) {
+        const failInfo = { done: false, source: "none", errors, checkedAt: now() };
+        return failInfo;
+      }
+
+      // Remove any newly-created accidental duplicate users in SQLite whose email matches a restored user
+      const restoredUsers = Array.isArray(cols.users) ? cols.users : [];
+      const restoredIds = new Set(restoredUsers.map((u) => u?.id).filter(Boolean));
+      const restoredEmails = new Set(restoredUsers.map((u) => String(u?.email || "").trim().toLowerCase()).filter(Boolean));
+      for (const existing of this.listDocs("users")) {
+        const em = String(existing?.email || "").trim().toLowerCase();
+        if (em && restoredEmails.has(em) && !restoredIds.has(existing.id)) {
+          this.removeDoc("users", existing.id);
+        }
+      }
+
+      const counts = {};
+      for (const col of colsList) {
+        const arr = Array.isArray(cols[col]) ? cols[col] : Object.values(cols[col] || {});
+        let n = 0;
+        for (const item of arr) {
+          if (item && item.id) {
+            this.putDoc(col, item);
+            n++;
+          }
+        }
+        counts[col] = n;
+      }
+
+      const doneMeta = { id: "cloud_restore_v1", done: true, source, counts, errors, migratedAt: now() };
+      this.putDoc("_meta", doneMeta);
+      return doneMeta;
+    })().finally(() => {
+      this._migrationPromise = null;
+    });
+    return this._migrationPromise;
   }
 
   // ---- SQLite Document Store Helpers ----
@@ -498,7 +774,7 @@ export class ZovioRealtimeHub extends DurableObject {
       bioPrivacy: u.bioPrivacy || { mode: "friends", exceptIds: [], onlyIds: [] },
       phonePrivacy: u.phonePrivacy || { mode: "friends", exceptIds: [], onlyIds: [] },
       mentionPrivacy: u.mentionPrivacy || { mode: "everyone", exceptIds: [], onlyIds: [] },
-      customUsernameSet: Boolean(u.customUsernameSet),
+      customUsernameSet: u.customUsernameSet !== false,
       lastUsernameChange: u.lastUsernameChange || null,
       kdfSalt: u.kdfSalt || null,
       wrappedPrivateKey: u.wrappedPrivateKey || null,
@@ -606,13 +882,19 @@ export class ZovioRealtimeHub extends DurableObject {
     return { ...m, host: this.publicUser(this.getDoc("users", m.hostId)), live };
   }
 
-  async verifyRazorpayStrict({ planId, expectedInr, paymentId, orderId, signature, expectedOrderId = "" }) {
+  async verifyRazorpayStrict({ planId, expectedInr, paymentId, orderId, signature, expectedOrderId = "", uid = "" }) {
     const gw = this.getRazorpay();
     const cleanPayId = String(paymentId || "").trim();
     const cleanOrdId = String(orderId || "").trim();
     const cleanSig = String(signature || "").trim();
     if (!PAYMENT_ID_RE.test(cleanPayId)) return { verified: false, status: 400, error: "Invalid Razorpay payment ID format." };
     if (expectedOrderId && cleanOrdId && cleanOrdId !== expectedOrderId) return { verified: false, status: 403, error: "Order ID mismatch." };
+
+    // Replay attack prevention: ensure this payment ID has never been consumed before
+    const alreadyUsed = this.sql.exec("SELECT payment_id FROM consumed_payments WHERE payment_id = ?", cleanPayId).toArray()[0];
+    if (alreadyUsed) {
+      return { verified: false, status: 409, error: "This payment has already been applied to an account." };
+    }
 
     if (gw.keySecret) {
       if (!ORDER_ID_RE.test(cleanOrdId) || !cleanSig) return { verified: false, status: 403, error: "Missing order ID or signature." };
@@ -628,13 +910,53 @@ export class ZovioRealtimeHub extends DurableObject {
       const validAmount = Number(payJson.amount) === expectedInr * 100;
       const validCurrency = String(payJson.currency || "").toUpperCase() === "INR";
       const validOrder = payJson.order_id === cleanOrdId;
-      if (!validStatus || !validAmount || !validCurrency || !validOrder) {
-        return { verified: false, status: 403, error: "Payment amount, currency, status, or order mismatch." };
+      const notePlan = String(payJson?.notes?.plan_id || payJson?.notes?.planId || "").toLowerCase();
+      const validPlan = !notePlan || notePlan === String(planId || "").toLowerCase();
+      const noteUid = String(payJson?.notes?.uid || "").trim();
+      const validUid = !noteUid || !uid || noteUid === String(uid);
+      if (!validStatus || !validAmount || !validCurrency || !validOrder || !validPlan || !validUid) {
+        return { verified: false, status: 403, error: "Payment amount, currency, plan, user, or order mismatch." };
       }
+      this.sql.exec(
+        "INSERT INTO consumed_payments (payment_id, uid, plan_id, amount_inr, consumed_at) VALUES (?, ?, ?, ?, ?)",
+        cleanPayId,
+        String(uid || "unknown"),
+        String(planId || ""),
+        Number(expectedInr || 0),
+        now()
+      );
       return { verified: true, mode: gw.testMode ? "test_server_verified" : "live_server_verified", paymentId: cleanPayId };
     }
     if (!gw.testMode) return { verified: false, status: 403, error: "Live payment verification requires RAZORPAY_KEY_SECRET." };
+    this.sql.exec(
+      "INSERT INTO consumed_payments (payment_id, uid, plan_id, amount_inr, consumed_at) VALUES (?, ?, ?, ?, ?)",
+      cleanPayId,
+      String(uid || "unknown"),
+      String(planId || ""),
+      Number(expectedInr || 0),
+      now()
+    );
     return { verified: true, mode: "test_mode_verified", paymentId: cleanPayId };
+  }
+
+  async verifyFirebaseIdToken(idToken, expectedEmail = "") {
+    const cleanTok = String(idToken || "").trim();
+    if (!cleanTok) return { ok: false, error: "Google authentication token is required." };
+    const fbKey = this.env.FIREBASE_API_KEY || "AIzaSyAL82esHaHZ4J0uhuWOQJgBXqgsjfhap9c";
+    const vr = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(fbKey)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken: cleanTok }),
+    }).catch(() => null);
+    if (!vr || !vr.ok) return { ok: false, error: "Invalid or expired Google sign-in token. Please sign in again." };
+    const vj = await vr.json().catch(() => null);
+    const fbUser = vj?.users?.[0];
+    const verifiedEmail = String(fbUser?.email || "").trim().toLowerCase();
+    if (!verifiedEmail) return { ok: false, error: "Could not verify Google account email." };
+    if (expectedEmail && verifiedEmail !== String(expectedEmail).trim().toLowerCase()) {
+      return { ok: false, error: "Google token email mismatch." };
+    }
+    return { ok: true, email: verifiedEmail, uid: fbUser?.localId || null };
   }
 
   async requireAuth(request, origin) {
@@ -675,6 +997,26 @@ export class ZovioRealtimeHub extends DurableObject {
     };
 
     try {
+      // Auto-restore existing Backblaze B2 / Firestore data once on cold start
+      if (path !== "/api/health" && path !== "/api/status" && path !== "/api/app/version") {
+        await this.ensureMigratedFromCloud(false);
+      }
+
+      if (path === "/api/admin/migration-status" && method === "GET") {
+        const adminSecret = String(this.env.SEED_SECRET || this.env.SESSION_SECRET || "").trim();
+        const provided = String(request.headers.get("X-Zovio-Seed-Secret") || "").trim();
+        if (!adminSecret || !timingSafeEqual(adminSecret, provided)) {
+          return bad("Forbidden", 403, origin);
+        }
+        const force = url.searchParams.get("force") === "1";
+        const res = await this.ensureMigratedFromCloud(force);
+        const liveCounts = {};
+        for (const c of ["users", "chats", "messages", "workspace", "meetings", "files", "statuses", "calls"]) {
+          liveCounts[c] = this.listDocs(c).length;
+        }
+        return json({ ok: true, migration: res, liveCounts }, 200, origin);
+      }
+
       // ---- Health, Version, Config ----
       if (path === "/api/health" || path === "/api/status") {
         const gw = this.getRazorpay();
@@ -704,7 +1046,9 @@ export class ZovioRealtimeHub extends DurableObject {
 
       if (path === "/api/config") {
         return json({
-          sameOriginFirebaseAuth: true,
+          // Use Firebase's default registered authDomain (fireupp-d5c92.firebaseapp.com)
+          // so Google OAuth does not fail with Error 400: redirect_uri_mismatch on *.pages.dev.
+          sameOriginFirebaseAuth: false,
           googleClientId: this.env.GOOGLE_CLIENT_ID || null,
           firebase: {
             projectId: this.env.FIREBASE_PROJECT_ID || "fireupp-d5c92",
@@ -736,28 +1080,146 @@ export class ZovioRealtimeHub extends DurableObject {
         return json({ ready: false }, 200, origin);
       }
 
-      // ---- Google Firebase Auth ----
+      // ---- Public Auth Salt & Email/Password Auth ----
+      if (path === "/api/auth/salt" && method === "GET") {
+        const q = String(url.searchParams.get("email") || url.searchParams.get("username") || url.searchParams.get("query") || "").trim().toLowerCase();
+        const phoneParam = String(url.searchParams.get("phone") || "").replace(/[^\d+]/g, "");
+        let u = q
+          ? this.findOneDoc("users", (x) => (x.email || "").toLowerCase() === q || (x.username || "").toLowerCase() === q)
+          : null;
+        if (!u && phoneParam) {
+          u = this.findOneDoc("users", (x) => String(x.phone || "").replace(/[^\d+]/g, "") === phoneParam);
+        }
+        let fallbackSalt = "";
+        if (!u) {
+          const hex = await hmacSha256Hex(this.getSecret(), `salt:${q || phoneParam || "anon"}`);
+          let bin = "";
+          for (let i = 0; i < 32; i += 2) bin += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
+          fallbackSalt = btoa(bin);
+        }
+        return json({
+          exists: Boolean(u),
+          email: u ? (u.email || `${u.username}@gmail.com`) : q,
+          username: u?.username || null,
+          name: u?.name || null,
+          avatar: u?.avatar || null,
+          phone: u?.phone || "",
+          kdfSalt: u?.kdfSalt || fallbackSalt,
+        }, 200, origin);
+      }
+
+      if (path === "/api/auth/precheck-login" && method === "POST") {
+        const b = await readJson();
+        const cleanIdent = String(b.emailOrUser || "").trim().toLowerCase();
+        if (!cleanIdent || !b.authKey) return bad("Email and password required", 400, origin);
+        const u = this.findOneDoc("users", (x) => (x.email || "").toLowerCase() === cleanIdent || (x.username || "").toLowerCase() === cleanIdent);
+        if (!u) return bad('No account found with this email or username. Please click "Create Account".', 404, origin);
+        const computed = await hmacSha256Hex(String(u.authSalt || this.getSecret()), String(b.authKey));
+        if (u.authHash && !timingSafeEqual(computed, String(u.authHash))) {
+          return bad("Incorrect password. Please verify and try again.", 401, origin);
+        }
+        return json({ ok: true, email: u.email || cleanIdent, emailVerified: Boolean(u.emailVerified) }, 200, origin);
+      }
+
+      if (path === "/api/auth/verify-firebase" && method === "POST") {
+        const b = await readJson();
+        const cleanEmail = String(b.email || "").trim().toLowerCase();
+        const u = cleanEmail ? this.findOneDoc("users", (x) => (x.email || "").toLowerCase() === cleanEmail) : null;
+        if (u) this.updateDoc("users", u.id, { emailVerified: true });
+        return json({ ok: true, verified: true }, 200, origin);
+      }
+
+      if (path === "/api/auth/login-email" && method === "POST") {
+        const b = await readJson();
+        const cleanIdent = String(b.emailOrUser || "").trim().toLowerCase();
+        if (!cleanIdent) return bad("Email address or username is required", 400, origin);
+        if (!b.authKey) return bad("Password is required", 400, origin);
+        const u = this.findOneDoc("users", (x) => (x.email || "").toLowerCase() === cleanIdent || (x.username || "").toLowerCase() === cleanIdent);
+        if (!u) return bad('No account found with this email or username. Please click "Create Account".', 404, origin);
+        const computed = await hmacSha256Hex(String(u.authSalt || this.getSecret()), String(b.authKey));
+        if (!u.authHash || !timingSafeEqual(computed, String(u.authHash))) {
+          return bad("Incorrect password. Please verify and try again.", 401, origin);
+        }
+        const updated = this.updateDoc("users", u.id, { lastSeen: now(), emailVerified: true });
+        const token = await signToken(u.id, this.getSecret());
+        return json({ token, user: this.selfUser(updated) }, 200, origin);
+      }
+
+      if (path === "/api/auth/signup-email" && method === "POST") {
+        const b = await readJson();
+        const cleanEmail = String(b.email || "").trim().toLowerCase();
+        const cleanName = String(b.name || "").trim();
+        if (!cleanName) return bad("Full name is required", 400, origin);
+        if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+          return bad("Please provide a valid email address", 400, origin);
+        }
+        if (!b.authKey || !b.kdfSalt || !b.publicKey || !b.wrappedPrivateKey || !b.wrappedVaultKey) {
+          return bad("Cryptographic key parameters required for encryption", 400, origin);
+        }
+        if (this.findOneDoc("users", (x) => (x.email || "").toLowerCase() === cleanEmail)) {
+          return bad("An account with this email address already exists. Please sign in.", 409, origin);
+        }
+        const baseU = cleanEmail.split("@")[0].replace(/[^a-z0-9_]/g, "");
+        let finalUsername = baseU.length >= 3 ? baseU : `user_${baseU}_${Date.now().toString(36).slice(-4)}`;
+        if (this.findOneDoc("users", (x) => String(x.username || "").toLowerCase() === finalUsername.toLowerCase())) {
+          finalUsername = `${finalUsername}_${Date.now().toString(36).slice(-3)}`;
+        }
+        const authSalt = randHex(16);
+        const authHash = await hmacSha256Hex(authSalt, String(b.authKey));
+        const newUser = this.putDoc("users", {
+          email: cleanEmail,
+          emailVerified: true,
+          firebaseUid: b.firebaseUid || null,
+          username: finalUsername,
+          name: cleanName.slice(0, 64),
+          phone: "",
+          bio: "",
+          avatar: null,
+          avatarColor: colorFor(finalUsername),
+          kdfSalt: b.kdfSalt,
+          authSalt,
+          authHash,
+          publicKey: b.publicKey,
+          wrappedPrivateKey: b.wrappedPrivateKey,
+          wrappedVaultKey: b.wrappedVaultKey,
+          createdAt: now(),
+          lastSeen: now(),
+          friends: [],
+          blockedUsers: [],
+          mutedChats: [],
+          pinnedChats: [],
+          lockedChats: [],
+          hiddenChats: [],
+          statusPrivacy: { mode: "friends", exceptIds: [], onlyIds: [] },
+          bioPrivacy: { mode: "everyone", exceptIds: [], onlyIds: [] },
+          phonePrivacy: { mode: "friends", exceptIds: [], onlyIds: [] },
+          mentionPrivacy: { mode: "everyone", exceptIds: [], onlyIds: [] },
+          preferences: {
+            readReceipts: true,
+            showOnline: true,
+            sounds: true,
+            animations: true,
+            enterToSend: true,
+            enterToSendMobile: false,
+            compactMode: false,
+            notifyPreview: true,
+          },
+        }, "u");
+        const token = await signToken(newUser.id, this.getSecret());
+        return json({ token, user: this.selfUser(newUser), isNew: true }, 200, origin);
+      }
+
+      // ---- Google Firebase Auth (Strict Server-Side ID Token Verification) ----
       if (path === "/api/auth/google/firebase" && method === "POST") {
+        const ip = request.headers.get("CF-Connecting-IP") || "anon";
+        if (!this.checkRateLimit(`gauth:${ip}`, 25, 60000)) return bad("Too many sign-in attempts. Please wait a minute.", 429, origin);
         const b = await readJson();
         const cleanEmail = String(b.email || "").trim().toLowerCase();
         if (!cleanEmail || !cleanEmail.includes("@")) return bad("A valid Google email address is required", 400, origin);
 
-        // Verify Firebase ID token with Google Identity Toolkit if provided
-        if (b.idToken) {
-          const fbKey = this.env.FIREBASE_API_KEY || "AIzaSyAL82esHaHZ4J0uhuWOQJgBXqgsjfhap9c";
-          const vr = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(fbKey)}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ idToken: b.idToken }),
-          }).catch(() => null);
-          if (vr && vr.ok) {
-            const vj = await vr.json().catch(() => null);
-            const verifiedEmail = String(vj?.users?.[0]?.email || "").toLowerCase();
-            if (verifiedEmail && verifiedEmail !== cleanEmail) {
-              return bad("Google token email mismatch", 403, origin);
-            }
-          }
-        }
+        const verified = await this.verifyFirebaseIdToken(b.idToken, cleanEmail);
+        if (!verified.ok) return bad(verified.error, 401, origin);
+        const verifiedUid = verified.uid || b.firebaseUid || null;
 
         let u = this.findOneDoc("users", (x) => (x.email || "").toLowerCase() === cleanEmail || (b.firebaseUid && x.firebaseUid === b.firebaseUid));
         if (u) {
@@ -825,6 +1287,13 @@ export class ZovioRealtimeHub extends DurableObject {
         const cleanEmail = String(b.email || "").trim().toLowerCase();
         const u = this.findOneDoc("users", (x) => (x.email || "").toLowerCase() === cleanEmail || (b.firebaseUid && x.firebaseUid === b.firebaseUid));
         if (!u) return bad("User not found", 404, origin);
+        // Require either a valid Bearer JWT for this user OR a verified Firebase ID token for this email
+        const bearerTok = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
+        const authedUid = bearerTok ? await verifyToken(bearerTok, this.getSecret()) : null;
+        if (authedUid !== u.id) {
+          const verified = await this.verifyFirebaseIdToken(b.idToken, u.email || cleanEmail);
+          if (!verified.ok) return bad("Authentication required to update encryption keys.", 401, origin);
+        }
         const updated = this.updateDoc("users", u.id, {
           ...(b.kdfSalt ? { kdfSalt: b.kdfSalt } : {}),
           ...(b.publicKey ? { publicKey: b.publicKey } : {}),
@@ -886,6 +1355,7 @@ export class ZovioRealtimeHub extends DurableObject {
           planId: plan.id, expectedInr: plan.priceInr,
           paymentId: b.razorpay_payment_id, orderId: b.razorpay_order_id, signature: b.razorpay_signature,
           expectedOrderId: sess.orderId || "",
+          uid: sess.uid,
         });
         if (!check.verified) return bad(check.error, check.status || 403, origin);
         const expiresAt = plan.id === "free" ? null : now() + 30 * 86400000;
@@ -909,17 +1379,42 @@ export class ZovioRealtimeHub extends DurableObject {
         return json({ ok: true }, 200, origin);
       }
 
-      // ---- GIPHY Proxy ----
+      // ---- GIPHY Proxy (Normalized for Chat GIF Drawer) ----
       if (path === "/api/giphy/trending" || path === "/api/giphy/search") {
         const gKey = this.env.GIPHY_API_KEY || "dc6zaTOxFJmzC";
         const q = url.searchParams.get("q") || "";
-        const limit = Math.min(30, Math.max(1, Number(url.searchParams.get("limit") || 20)));
+        const limit = Math.min(36, Math.max(1, Number(url.searchParams.get("limit") || 24)));
         const gUrl = path.endsWith("/trending")
           ? `https://api.giphy.com/v1/gifs/trending?api_key=${encodeURIComponent(gKey)}&limit=${limit}&rating=pg`
           : `https://api.giphy.com/v1/gifs/search?api_key=${encodeURIComponent(gKey)}&q=${encodeURIComponent(q)}&limit=${limit}&rating=pg`;
         const gr = await fetch(gUrl).catch(() => null);
         if (!gr || !gr.ok) return json({ data: [] }, 200, origin);
-        return json(await gr.json(), 200, origin);
+        const raw = await gr.json().catch(() => null);
+        const items = Array.isArray(raw?.data) ? raw.data : [];
+        const normalized = items.map((g) => {
+          const imgs = g?.images || {};
+          const preview =
+            imgs.fixed_width?.url ||
+            imgs.fixed_width_small?.url ||
+            imgs.downsized?.url ||
+            imgs.original?.url ||
+            `https://i.giphy.com/media/${g.id}/200w.gif`;
+          const fullUrl =
+            imgs.downsized_medium?.url ||
+            imgs.original?.url ||
+            preview ||
+            `https://i.giphy.com/media/${g.id}/giphy.gif`;
+          return {
+            id: g.id,
+            title: g.title || "GIF",
+            preview,
+            url: fullUrl,
+            fallbackUrl: `https://i.giphy.com/media/${g.id}/200.gif`,
+            width: Number(imgs.fixed_width?.width || imgs.original?.width || 200),
+            height: Number(imgs.fixed_width?.height || imgs.original?.height || 150),
+          };
+        });
+        return json({ data: normalized }, 200, origin);
       }
 
       // ---- One-time Backup Seed Import (protected by env.SEED_SECRET) ----
@@ -998,7 +1493,16 @@ export class ZovioRealtimeHub extends DurableObject {
         const next = (user.linkedDevices || []).filter((d) => d.id !== did);
         const revoked = [...new Set([...(user.revokedLinkedDeviceIds || []), did])].slice(-50);
         this.updateDoc("users", uid, { linkedDevices: next, revokedLinkedDeviceIds: revoked });
-        this.sendToUser(uid, { type: "device:unlinked", deviceId: did });
+        // Notify ONLY the targeted linked desktop device (never sign out the primary phone!)
+        for (const ws of this.ctx.getWebSockets()) {
+          try {
+            const att = ws.deserializeAttachment();
+            if (att?.uid !== uid) continue;
+            if (att?.deviceRole === "phone") continue;
+            if (att?.deviceId && att.deviceId !== did) continue;
+            ws.send(JSON.stringify({ type: "device:unlinked", deviceId: did }));
+          } catch {}
+        }
         return json({ ok: true, linkedDevices: next }, 200, origin);
       }
 
@@ -1197,6 +1701,8 @@ export class ZovioRealtimeHub extends DurableObject {
         const [, cid, sub] = chatBase;
         const c = this.getDoc("chats", cid);
         if (!c) return bad("Chat not found", 404, origin);
+        const isChatParticipant = c.type === "channel" || c.ownerId === uid || (c.members || []).includes(uid) || (c.followers || []).includes(uid);
+        if (!isChatParticipant) return bad("Forbidden", 403, origin);
 
         if (!sub && method === "PATCH") {
           const b = await readJson();
@@ -1419,11 +1925,24 @@ export class ZovioRealtimeHub extends DurableObject {
         }
         if (method === "GET") {
           const row = this.sql.exec("SELECT chunk FROM file_chunks WHERE file_id = ? AND idx = ?", fid, idx).toArray()[0];
-          if (!row) return bad("File chunk not found", 404, origin);
-          return new Response(row.chunk, {
-            status: 200,
-            headers: { "Content-Type": "application/octet-stream", ...corsHeaders(origin) },
-          });
+          if (row) {
+            return new Response(row.chunk, {
+              status: 200,
+              headers: { "Content-Type": "application/octet-stream", ...corsHeaders(origin) },
+            });
+          }
+          // Fallback to Backblaze B2 for legacy encrypted media chunks
+          try {
+            const cleanId = String(fid).replace(/[^a-zA-Z0-9._-]/g, "");
+            const b2Resp = await this.b2Download(`chunks/${cleanId}/${idx}.bin`);
+            if (b2Resp) {
+              return new Response(b2Resp.body, {
+                status: 200,
+                headers: { "Content-Type": "application/octet-stream", ...corsHeaders(origin) },
+              });
+            }
+          } catch {}
+          return bad("File chunk not found", 404, origin);
         }
       }
       const fileActMatch = path.match(/^\/api\/files\/([^/]+)\/(complete|cached|viewed)$/);
@@ -1454,6 +1973,9 @@ export class ZovioRealtimeHub extends DurableObject {
       if (stMatch) {
         const [, sid, act] = stMatch;
         if (!act && method === "DELETE") {
+          const st = this.getDoc("statuses", sid);
+          if (!st) return bad("Status not found", 404, origin);
+          if (st.ownerId !== uid) return bad("Forbidden", 403, origin);
           this.removeDoc("statuses", sid);
           this.broadcastAll({ type: "statuses:refresh" });
           return json({ ok: true }, 200, origin);
@@ -1604,6 +2126,7 @@ export class ZovioRealtimeHub extends DurableObject {
           const check = await this.verifyRazorpayStrict({
             planId: plan.id, expectedInr: plan.priceInr,
             paymentId: b.razorpay_payment_id, orderId: b.razorpay_order_id, signature: b.razorpay_signature,
+            uid,
           });
           if (!check.verified) return bad(check.error, check.status || 403, origin);
         }
@@ -1614,17 +2137,25 @@ export class ZovioRealtimeHub extends DurableObject {
         return json({ ok: true, verified: true, user: self }, 200, origin);
       }
 
-      // ---- Zovio AI (Native Gemini + 5/day Free Quota) ----
-      const customGemKey = String(request.headers.get("X-Zovio-Gemini-Key") || "").trim();
-      const activeGemKey = customGemKey || String(this.env.GEMINI_API_KEY || "").trim();
+      // ---- Zovio AI (Native Gemini 3.8 Flash + Plan Quotas) ----
+      const activeGemKey = String(this.env.GEMINI_API_KEY || "").trim();
 
       if (path === "/api/ai/status" || path === "/api/ai/plans") {
         const gw = this.getRazorpay();
-        const quota = this.getAiQuotaSummary(user, Boolean(customGemKey));
+        const quota = this.getAiQuotaSummary(user, false);
         return json({
-          ok: true, configured: Boolean(activeGemKey), provider: activeGemKey ? "gemini" : "none",
-          model: "gemini-2.5-flash", quota, currentPlan: quota.planId, plans: Object.values(ZOVIO_AI_PLANS),
-          razorpayKeyId: gw.keyId, liveGatewayConfigured: Boolean(gw.keyId),
+          ok: true,
+          configured: Boolean(activeGemKey),
+          hasServerKey: Boolean(activeGemKey),
+          usingUserKey: false,
+          availableProviders: activeGemKey ? ["gemini"] : [],
+          provider: activeGemKey ? "gemini" : "none",
+          model: "gemini-3.8-flash",
+          quota,
+          currentPlan: quota.planId,
+          plans: Object.values(ZOVIO_AI_PLANS),
+          razorpayKeyId: gw.keyId,
+          liveGatewayConfigured: Boolean(gw.keyId),
         }, 200, origin);
       }
       if (path === "/api/ai/billing/create-order" && method === "POST") {
@@ -1661,6 +2192,7 @@ export class ZovioRealtimeHub extends DurableObject {
           const check = await this.verifyRazorpayStrict({
             planId: plan.id, expectedInr: plan.priceInr,
             paymentId: b.razorpay_payment_id, orderId: b.razorpay_order_id, signature: b.razorpay_signature,
+            uid,
           });
           if (!check.verified) return bad(check.error, check.status || 403, origin);
         }
@@ -1672,17 +2204,26 @@ export class ZovioRealtimeHub extends DurableObject {
       }
 
       if ((path === "/api/ai/chat" || path === "/api/ai/summarize" || path === "/api/ai/test" || path === "/api/ai/extract-event") && method === "POST") {
-        if (!activeGemKey) return bad("Add your free Google Gemini API key in Settings → Zovio AI.", 503, origin);
-        const quota = this.getAiQuotaSummary(user, Boolean(customGemKey));
-        if (!customGemKey && (quota.dailyRemaining <= 0 || quota.monthlyRemaining <= 0)) {
-          return json({ error: "Daily Zovio AI free limit (5/day) reached. Upgrade or add your own Gemini API key.", code: "AI_QUOTA_EXCEEDED", quota }, 429, origin);
+        if (!activeGemKey) return bad("Zovio AI server key is not configured.", 503, origin);
+        const quota = this.getAiQuotaSummary(user, false);
+        if (path !== "/api/ai/test" && (quota.dailyRemaining <= 0 || quota.monthlyRemaining <= 0)) {
+          return json({ error: `Daily Zovio AI limit (${quota.dailyLimit}/day) reached. Upgrade your Zovio AI plan in Settings.`, code: "AI_QUOTA_EXCEEDED", quota }, 429, origin);
         }
         const b = await readJson();
-        const promptText = path === "/api/ai/test"
-          ? "Reply with: Zovio AI connected."
-          : String(b.prompt || b.question || b.text || b.content || "Help the user.");
-        const res = await callGemini(activeGemKey, promptText, "You are Zovio AI, a concise helpful assistant.");
-        if (!customGemKey && path !== "/api/ai/test") {
+        const action = String(b.action || "").toLowerCase();
+        const chatMsgs = Array.isArray(b.messages) ? b.messages.slice(-24) : [];
+        const transcript = chatMsgs.length
+          ? chatMsgs.map((m) => `${m.sender || (m.mine ? "Me" : "Contact")}: ${String(m.text || "").slice(0, 600)}`).join("\n")
+          : "";
+        const extraParts = [];
+        if (b.fileBase64 && b.mimeType) {
+          extraParts.push({ inlineData: { mimeType: String(b.mimeType), data: String(b.fileBase64).replace(/^data:[^;]+;base64,/, "") } });
+        } else if (b.imageBase64) {
+          extraParts.push({ inlineData: { mimeType: String(b.imageMime || "image/jpeg"), data: String(b.imageBase64).replace(/^data:[^;]+;base64,/, "") } });
+        }
+
+        const bumpQuota = () => {
+          if (path === "/api/ai/test") return;
           const d = new Date();
           const dayKey = d.toISOString().slice(0, 10);
           const monthKey = d.toISOString().slice(0, 7);
@@ -1694,9 +2235,80 @@ export class ZovioRealtimeHub extends DurableObject {
               monthlyUsed: (prev.monthKey === monthKey ? Number(prev.monthlyUsed || 0) : 0) + 1,
             },
           });
+        };
+
+        if (path === "/api/ai/test") {
+          const res = await callGemini(activeGemKey, "Reply with: Zovio AI connected.", "Reply concisely.");
+          return json({ ok: true, answer: res.text, reply: res.text, provider: "gemini", model: res.model, quota }, 200, origin);
         }
-        const freshQuota = this.getAiQuotaSummary(this.getDoc("users", uid), Boolean(customGemKey));
-        return json({ ok: true, answer: res.text, reply: res.text, provider: "gemini", model: res.model, quota: freshQuota }, 200, origin);
+
+        if (action === "smart_replies") {
+          const prompt = `Recent conversation:\n${transcript || String(b.prompt || "")}\n\nReturn ONLY a JSON array of 3 short, natural, ready-to-send reply messages the user can send next. No labels, no "Drafted Reply:", no markdown fences, just the raw JSON array of 3 strings.`;
+          const res = await callGemini(activeGemKey, prompt, "You generate concise, natural chat replies. Output ONLY a JSON array of 3 strings.");
+          bumpQuota();
+          let replies = [];
+          try {
+            const match = res.text.match(/\[[\s\S]*\]/);
+            const parsed = JSON.parse(match ? match[0] : res.text);
+            if (Array.isArray(parsed)) replies = parsed.map((x) => stripDraftPreamble(x)).filter(Boolean).slice(0, 4);
+          } catch {
+            replies = res.text.split(/\n+/).map((l) => stripDraftPreamble(l.replace(/^[-*•\d.)\s]+/, ""))).filter(Boolean).slice(0, 3);
+          }
+          const freshQuota = this.getAiQuotaSummary(this.getDoc("users", uid), false);
+          return json({ ok: true, replies, provider: "gemini", model: res.model, quota: freshQuota }, 200, origin);
+        }
+
+        if (action === "rewrite") {
+          const tone = String(b.tone || "polished");
+          const prompt = `Rewrite this chat message in a ${tone} tone:\n${String(b.prompt || b.text || "")}`;
+          const res = await callGemini(activeGemKey, prompt, "Output ONLY the rewritten message text itself. Do NOT add any heading, label like 'Drafted Reply:', quotes, or explanation.");
+          bumpQuota();
+          const cleanText = stripDraftPreamble(res.text);
+          const freshQuota = this.getAiQuotaSummary(this.getDoc("users", uid), false);
+          return json({ ok: true, text: cleanText, answer: cleanText, reply: cleanText, provider: "gemini", model: res.model, quota: freshQuota }, 200, origin);
+        }
+
+        if (path === "/api/ai/extract-event") {
+          const today = String(b.todayISO || new Date().toISOString().slice(0, 10));
+          const src = [transcript, String(b.text || b.prompt || "")].filter(Boolean).join("\n\n");
+          const prompt = `Today is ${today}. Extract any meetings, appointments, travel tickets, deadlines, or calendar events from the following content. Return ONLY valid JSON in the shape {"events":[{"title":"","date":"YYYY-MM-DD","time":"HH:MM","location":"","notes":""}],"reply":""}.\n\nContent:\n${src}`;
+          const res = await callGemini(activeGemKey, prompt, "Extract calendar events accurately as strict JSON.", extraParts);
+          bumpQuota();
+          let events = [];
+          let reply = "";
+          try {
+            const m = res.text.match(/\{[\s\S]*\}/);
+            const parsed = JSON.parse(m ? m[0] : res.text);
+            if (Array.isArray(parsed?.events)) events = parsed.events;
+            if (parsed?.reply) reply = String(parsed.reply);
+          } catch {}
+          const freshQuota = this.getAiQuotaSummary(this.getDoc("users", uid), false);
+          return json({ ok: true, events, reply, provider: "gemini", model: res.model, quota: freshQuota }, 200, origin);
+        }
+
+        const userPrompt = String(b.prompt || b.question || b.text || b.content || b.url || "Help the user.");
+        const isDraftRequest = /\b(draft|write\s+(?:a\s+)?reply|reply\s+to|respond\s+to)\b/i.test(userPrompt);
+        const fullPrompt = transcript
+          ? `Conversation history:\n${transcript}\n\nRequest:\n${userPrompt}`
+          : userPrompt;
+        const sys = isDraftRequest
+          ? "You are Zovio AI. Output ONLY the clean, natural, ready-to-send reply message itself. NEVER include a heading, label, prefix such as 'Drafted Reply:', 'Suggested Reply:', 'Here is a reply:', or surrounding quotation marks."
+          : "You are Zovio AI, a clear, structured, helpful assistant. Format headings and bullet points cleanly in Markdown when explaining topics.";
+        const res = await callGemini(activeGemKey, fullPrompt, sys, extraParts);
+        bumpQuota();
+        const finalText = isDraftRequest ? stripDraftPreamble(res.text) : res.text;
+        const freshQuota = this.getAiQuotaSummary(this.getDoc("users", uid), false);
+        return json({
+          ok: true,
+          title: isDraftRequest ? "" : String(b.title || "Zovio AI"),
+          isDraft: isDraftRequest,
+          answer: finalText,
+          reply: finalText,
+          text: finalText,
+          provider: "gemini",
+          model: res.model,
+          quota: freshQuota,
+        }, 200, origin);
       }
 
       return bad("Not found", 404, origin);

@@ -187,7 +187,7 @@ export default function StatusView({ currentUser }) {
               disabled={!storyText.trim()}
               className="w-full py-2.5 rounded-xl bg-brand hover:bg-brand-hover disabled:opacity-40 font-bold text-xs text-white shadow-lg transition-all"
             >
-              Share Story ✨
+              Share Story
             </button>
           </div>
         </div>

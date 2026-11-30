@@ -2428,26 +2428,26 @@ function renderStickerGifDrawer() {
   if (!drawer) return;
 
   const stickerCats = [
-    { id: 'all', label: '🌟 All (70+)' },
-    { id: 'premium', label: '✨ Special Pack' },
-    { id: 'fire', label: '🔥 Fire & Hype' },
-    { id: 'reactions', label: '😂 Reactions' },
-    { id: 'animals', label: '🐱 Cute Animals' },
+    { id: 'all', label: 'All (70+)' },
+    { id: 'premium', label: 'Special Pack' },
+    { id: 'fire', label: 'Fire & Hype' },
+    { id: 'reactions', label: 'Reactions' },
+    { id: 'animals', label: 'Animals' },
     { id: 'love', label: '❤️ Love & Sweet' },
-    { id: 'gaming', label: '🎉 Party & Fun' }
+    { id: 'gaming', label: 'Party & Fun' }
   ];
 
   const gifCats = [
-    { id: 'all', label: '🔥 Trending' },
-    { id: 'reactions', label: '😂 Reactions' },
-    { id: 'memes', label: '🤣 Memes' },
-    { id: 'dance', label: '💃 Dance' },
-    { id: 'love', label: '💖 Love & Hugs' },
-    { id: 'mind blown', label: '🤯 Mind Blown' },
-    { id: 'popcorn', label: '🍿 Popcorn' },
-    { id: 'applause', label: '👏 Applause' },
-    { id: 'bye', label: '👋 Wave & Bye' },
-    { id: 'party', label: '🎉 Celebrate' }
+    { id: 'all', label: 'Trending' },
+    { id: 'reactions', label: 'Reactions' },
+    { id: 'memes', label: 'Memes' },
+    { id: 'dance', label: 'Dance' },
+    { id: 'love', label: 'Love' },
+    { id: 'mind blown', label: 'Mind Blown' },
+    { id: 'popcorn', label: 'Popcorn' },
+    { id: 'applause', label: 'Applause' },
+    { id: 'bye', label: 'Wave' },
+    { id: 'party', label: 'Celebrate' }
   ];
 
   const cats = activeSgTab === 'stickers' ? stickerCats : gifCats;
@@ -2589,7 +2589,7 @@ function renderSgItems(container) {
     if (!items.length) {
       container.innerHTML = `
         <div class="sg-empty">
-          <div class="sg-empty-ico">🔍</div>
+          <div class="sg-empty-ico">${icon('search')}</div>
           <div class="sg-empty-title">No stickers found for "<b>${esc(sgSearchQuery)}</b>"</div>
           <p class="muted xs">Try searching for fire, joy, cat, love, party, or skull</p>
           <button type="button" class="btn ghost sm" id="sgTryCustomBtn" style="margin-top:10px">+ Send Custom Sticker URL</button>
@@ -2616,7 +2616,7 @@ function renderSgItems(container) {
         }).join('')}
       </div>`;
 
-    $('.sg-item.sticker-item', container).forEach(b => {
+    $$('.sg-item.sticker-item', container).forEach(b => {
       const img = b.querySelector('img');
       const animUrl = b.dataset.anim;
       const staticUrl = b.dataset.static;
@@ -2648,7 +2648,7 @@ function renderSgItems(container) {
     if (!giphyGifs.length) {
       container.innerHTML = `
         <div class="sg-empty">
-          <div class="sg-empty-ico">🎬</div>
+          <div class="sg-empty-ico">${icon('gif')}</div>
           <div class="sg-empty-title">No GIFs found ${sgSearchQuery ? `for "<b>${esc(sgSearchQuery)}</b>"` : ''}</div>
           <p class="muted xs">Search by emotion, reaction, movie or trending terms on GIPHY</p>
           <button type="button" class="btn ghost sm" id="sgTryCustomBtn" style="margin-top:10px">+ Paste Custom GIF URL</button>
@@ -4223,7 +4223,7 @@ async function openStartCallModal() {
     </div>
   `;
 
-  showModal('📞 Call Contacts', bodyHTML, root => {
+  showModal('Call Contacts', bodyHTML, root => {
     const searchInput = $('#startCallSearchInput', root);
     const contactsContainer = $('#startCallContactsList', root);
 
@@ -4297,7 +4297,7 @@ function renderConvoHead() {
         <span class="convo-title-text">${esc(d.title)}</span>
         ${friendBadge}
         ${showAdminBadge ? `<span class="pill amber" style="font-size:11px;font-weight:700">Admin</span>` : ''}
-        ${isMuted ? `<span class="pill" style="font-size:11px">🔇 Muted</span>` : ''}
+        ${isMuted ? `<span class="pill inline-ico-pill" style="font-size:11px">${icon('volumeMute')} <span>Muted</span></span>` : ''}
       </div>
       <div class="convo-sub" id="convoSub">${esc(d.sub)}</div>
     </div>
@@ -5404,15 +5404,15 @@ function getItemPreviewShort(m) {
     const txt = p.text || (typeof p === 'string' ? p : '') || (typeof m.body === 'string' ? m.body : '') || 'Message';
     return txt.length > 32 ? txt.slice(0, 32) + '…' : txt;
   }
-  if (m.kind === 'image') return `📷 ${p.name || 'Photo'}`;
-  if (m.kind === 'video') return `🎬 ${p.name || 'Video'}`;
-  if (m.kind === 'audio') return `🎵 Voice / Audio`;
-  if (m.kind === 'file') return `📎 ${p.name || 'File'}`;
+  if (m.kind === 'image') return `Photo: ${p.name || 'Image'}`;
+  if (m.kind === 'video') return `Video: ${p.name || 'Clip'}`;
+  if (m.kind === 'audio') return `Voice note`;
+  if (m.kind === 'file') return `File: ${p.name || 'Document'}`;
   if (m.kind === 'sticker') return `⭐ Sticker ${p.emoji || ''}`;
-  if (m.kind === 'gif') return `👾 GIF: ${p.title || 'GIF'}`;
-  if (m.kind === 'poll') return `📊 ${p.question || 'Poll'}`;
-  if (m.kind === 'todo') return `☑️ ${p.title || 'To-Do'}`;
-  if (m.kind === 'note') return `📝 ${p.title || 'Note'}`;
+  if (m.kind === 'gif') return `GIF: ${p.title || 'Animation'}`;
+  if (m.kind === 'poll') return `Poll: ${p.question || 'Poll'}`;
+  if (m.kind === 'todo') return `Checklist: ${p.title || 'To-Do'}`;
+  if (m.kind === 'note') return `Note: ${p.title || 'Note'}`;
   return 'Message';
 }
 
@@ -5746,7 +5746,7 @@ function renderMediaAlbumGroup(c, messages, byId, getDayTag) {
 
   const readCount = (latest.readBy || []).filter(u => u !== latest.senderId).length;
   const metaRight = c.type === 'channel'
-    ? `<span>👁️ ${latest.views || 1}</span>`
+    ? `<span class="inline-ico-pill">${icon('eye')} ${latest.views || 1}</span>`
     : (out ? `<span class="checks ${readCount ? 'read' : ''}">${readCount ? '✓✓' : '✓'}</span>` : '');
 
   const allReactions = {};
@@ -5838,7 +5838,7 @@ function renderStickerGroup(c, messages, byId, getDayTag) {
 
   const readCount = (latest.readBy || []).filter(u => u !== latest.senderId).length;
   const metaRight = c.type === 'channel'
-    ? `<span>👁️ ${latest.views || 1}</span>`
+    ? `<span class="inline-ico-pill">${icon('eye')} ${latest.views || 1}</span>`
     : (out ? `<span class="checks ${readCount ? 'read' : ''}">${readCount ? '✓✓' : '✓'}</span>` : '');
 
   const countClass = messages.length === 2
@@ -6025,7 +6025,7 @@ function renderSingleMessageHTML(c, m, byId, dayTag = '') {
   const metaRight = m._optimistic
     ? `<span class="checks pending">◷</span>`
     : (c.type === 'channel'
-      ? `<span>👁️ ${m.views || 1}</span>`
+      ? `<span class="inline-ico-pill">${icon('eye')} ${m.views || 1}</span>`
       : (out ? `<span class="checks ${readCount ? 'read' : ''}">${readCount ? '✓✓' : '✓'}</span>` : ''));
 
   const reacts = Object.entries(m.reactions || {});
@@ -6555,7 +6555,7 @@ function renderMsgBody(c, m) {
         return `
           <div class="story-mention-card is-unavailable" onclick="toast('This story is no longer available (deleted or expired)')">
             <div class="story-mention-info">
-              <div class="story-mention-title" style="color:var(--text-muted, #94a3b8)">🚫 Story unavailable</div>
+              <div class="story-mention-title inline-ico-pill" style="color:var(--text-muted, #94a3b8)">${icon('ban')} <span>Story unavailable</span></div>
               <div class="story-mention-sub" style="font-size:12px;opacity:0.8">This story was deleted or expired</div>
             </div>
           </div>
@@ -6566,8 +6566,8 @@ function renderMsgBody(c, m) {
         <div class="story-mention-card" onclick="if (typeof openStoryViewerForUser === 'function') openStoryViewerForUser('${esc(authorId)}')">
           ${previewImg ? `<img src="${esc(previewImg)}" class="story-mention-thumb" alt="Story">` : ''}
           <div class="story-mention-info">
-            <div class="story-mention-title">🔥 Mentioned you in their story</div>
-            <div class="story-mention-sub">Tap to view story & reply 📸</div>
+            <div class="story-mention-title inline-ico-pill">${icon('status')} <span>Mentioned you in their story</span></div>
+            <div class="story-mention-sub">Tap to view story &amp; reply</div>
           </div>
         </div>
       `;
@@ -6661,7 +6661,7 @@ function renderMsgBody(c, m) {
       </div>${p.caption ? renderRichTextWithLinks(p.caption, S.chatSearchQuery) : ''}`;
     }
 
-    case 'file':
+    case 'file': {
       if (m._uploadState) {
         const isFailed = m._uploadState === 'failed';
         return `<div class="file-card wa-upload-file-card ${isFailed ? 'is-failed' : ''}" data-upload-mid="${m.id}">
@@ -6673,20 +6673,62 @@ function renderMsgBody(c, m) {
           ${isFailed ? `<button type="button" class="wa-upload-retry-btn" data-retry-upload="${m.id}">${icon('refresh')} <span>Retry</span></button>` : ''}
         </div>${p.caption ? renderRichTextWithLinks(p.caption, S.chatSearchQuery) : ''}`;
       }
-      return `<div class="file-card" data-dl="${m.id}">
-        <div class="file-ico">${icon('file')}</div>
-        <div class="file-info">
-          <div class="file-name">${highlightMatches(p.name || 'Attachment', S.chatSearchQuery)}</div>
-          <div class="file-sub">${fmtBytes(p.size || 0)}</div>
-          <div class="progress hidden" id="dlprog-${m.id}"><div></div></div>
-        </div>
-        <div class="file-card-actions">
-          <button type="button" class="icon-btn file-share-btn" data-share="${m.id}" title="Share file">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-          </button>
-          <button type="button" class="icon-btn" title="Decrypt & download">${icon('download')}</button>
+      const fName = p.name || 'Attachment';
+      const fExt = (fName.split('.').pop() || '').toUpperCase().slice(0, 5) || 'FILE';
+      const fMime = String(p.mime || '').toLowerCase();
+      const isPdf = fMime.includes('pdf') || fExt === 'PDF';
+      const isDocx = fMime.includes('wordprocessingml') || fExt === 'DOCX' || fExt === 'DOC';
+      const isXlsx = fMime.includes('spreadsheetml') || fMime.includes('ms-excel') || fExt === 'XLSX' || fExt === 'XLS' || fExt === 'CSV';
+      const isPptx = fMime.includes('presentationml') || fMime.includes('powerpoint') || fExt === 'PPTX' || fExt === 'PPT';
+      const badgeCls = isPdf ? 'is-pdf' : (isDocx ? 'is-docx' : (isXlsx ? 'is-xlsx' : (isPptx ? 'is-pptx' : '')));
+      const cachedDoc = window._zovioDocCache?.get(m.id);
+      const previewStrip = cachedDoc ? (
+        isPdf
+          ? `<div class="wa-doc-preview-strip is-pdf" data-docpreview="${m.id}">
+               ${cachedDoc.thumbDataUrl
+                 ? `<img src="${esc(cachedDoc.thumbDataUrl)}" alt="${esc(fName)}" class="wa-doc-pdf-thumb">`
+                 : `<div class="wa-doc-pdf-placeholder"><span class="wa-doc-badge is-pdf lg">PDF</span><span class="xs muted">${esc(fName)}</span></div>`}
+               <div class="wa-doc-preview-scrim"><span class="wa-doc-preview-pill">${icon('eye')} ${cachedDoc.pageCount ? `${cachedDoc.pageCount} page${cachedDoc.pageCount === 1 ? '' : 's'} · Preview` : 'Preview PDF'}</span></div>
+             </div>`
+          : (cachedDoc.isImage
+            ? `<div class="wa-doc-preview-strip is-img" data-docpreview="${m.id}">
+                 <img src="${esc(cachedDoc.url)}" alt="${esc(fName)}">
+                 <div class="wa-doc-preview-scrim"><span class="wa-doc-preview-pill">${icon('eye')} Preview</span></div>
+               </div>`
+            : (cachedDoc.textSnippet
+              ? `<div class="wa-doc-preview-strip is-text" data-docpreview="${m.id}">
+                   <pre class="wa-doc-text-snip">${esc(cachedDoc.textSnippet)}</pre>
+                   <div class="wa-doc-preview-scrim"><span class="wa-doc-preview-pill">${icon('eye')} Read Document</span></div>
+                 </div>`
+              : (isDocx || isXlsx || isPptx
+                ? `<div class="wa-doc-preview-strip is-office ${badgeCls}" data-docpreview="${m.id}">
+                     <div class="wa-doc-office-preview-mini">
+                       <span class="wa-doc-badge ${badgeCls} lg">${esc(fExt)}</span>
+                       <span class="xs" style="color:var(--text-0);font-weight:500">${esc(fName)}</span>
+                     </div>
+                     <div class="wa-doc-preview-scrim"><span class="wa-doc-preview-pill">${icon('eye')} Open ${esc(fExt)}</span></div>
+                   </div>`
+                : '')))
+      ) : '';
+      return `<div class="wa-doc-card-wrap ${cachedDoc ? 'is-downloaded' : ''}" data-docwrap="${m.id}">
+        ${previewStrip}
+        <div class="file-card" data-dl="${m.id}">
+          <div class="file-ico wa-doc-badge ${badgeCls}"><span>${esc(fExt)}</span></div>
+          <div class="file-info">
+            <div class="file-name">${highlightMatches(fName, S.chatSearchQuery)}</div>
+            <div class="file-sub">${fmtBytes(p.size || 0)} · ${cachedDoc ? 'Downloaded · Tap to preview' : esc(fExt)}</div>
+            <div class="progress hidden" id="dlprog-${m.id}"><div></div></div>
+          </div>
+          <div class="file-card-actions">
+            ${cachedDoc ? `<button type="button" class="icon-btn" data-docpreview="${m.id}" title="Preview document">${icon('eye')}</button>` : ''}
+            <button type="button" class="icon-btn file-share-btn" data-share="${m.id}" title="Share file">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+            </button>
+            <button type="button" class="icon-btn" data-dlsave="${m.id}" title="Save to device">${icon('download')}</button>
+          </div>
         </div>
       </div>${p.caption ? renderRichTextWithLinks(p.caption, S.chatSearchQuery) : ''}`;
+    }
 
     case 'location':
     case 'live': {
@@ -6695,7 +6737,7 @@ function renderMsgBody(c, m) {
       const bbox = `${lng - 0.008},${lat - 0.005},${lng + 0.008},${lat + 0.005}`;
       const isLive = m.kind === 'live' && !m.live?.ended && (m.live?.until || 0) > Date.now();
       return `<div class="loc-card">
-        <div class="card-kicker">${isLive ? '<span class="live-dot"></span> LIVE LOCATION' : '📍 PINNED LOCATION'}</div>
+        <div class="card-kicker">${isLive ? '<span class="live-dot"></span> LIVE LOCATION' : `${icon('pin')} PINNED LOCATION`}</div>
         <div class="loc-map"><iframe loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat},${lng}"></iframe></div>
         <div class="row between">
           <span style="font-size:12px;font-weight:600">${esc(p.label || `${lat.toFixed(4)}, ${lng.toFixed(4)}`)}</span>
@@ -6709,7 +6751,7 @@ function renderMsgBody(c, m) {
       const votes = m.votes || {};
       const total = Object.values(votes).reduce((s, arr) => s + arr.length, 0);
       return `<div class="poll-card">
-        <div class="card-kicker">📊 ${m.pollMulti ? 'MULTIPLE CHOICE POLL' : 'POLL'} · ${total} vote${total === 1 ? '' : 's'}</div>
+        <div class="card-kicker inline-ico-pill">${icon('poll')} <span>${m.pollMulti ? 'Multiple choice poll' : 'Poll'} · ${total} vote${total === 1 ? '' : 's'}</div>
         <div class="card-title">${esc(p.question)}</div>
         ${opts.map((opt, idx) => {
           const v = votes[idx] || [];
@@ -6728,7 +6770,7 @@ function renderMsgBody(c, m) {
       const checks = m.checks || {};
       const doneCount = items.filter(it => checks[it.id]).length;
       return `<div class="todo-card">
-        <div class="card-kicker">✅ SHARED TO-DO · ${doneCount}/${items.length} done</div>
+        <div class="card-kicker inline-ico-pill">${icon('check')} <span>Shared to-do · ${doneCount}/${items.length} done</div>
         <div class="card-title">${esc(p.title)}</div>
         ${items.map(it => {
           const ck = checks[it.id];
@@ -6754,7 +6796,7 @@ function renderMsgBody(c, m) {
       const isUploadingNote = Boolean(m._uploadState);
       const cardInner = `<div class="shared-note-card ${isUploadingNote ? 'is-uploading' : ''}" style="--sn-accent:${esc(accent)}">
         <div class="sn-head">
-          <span class="card-kicker" style="margin:0;color:var(--brand)">📝 SHARED NOTE</span>
+          <span class="card-kicker inline-ico-pill" style="margin:0;color:var(--brand)">${icon('note')} <span>Shared note</span></span>
           ${isUploadingNote ? '' : `<div class="sn-head-actions">
             <button type="button" class="sn-mini-btn" data-copynote="${m.id}" title="Copy Note Text">${icon('copy')}<span class="sn-btn-lbl">Copy</span></button>
             <button type="button" class="sn-mini-btn primary" data-savenote="${m.id}" title="Save to ZovioSpace Notes">${icon('note')}<span class="sn-btn-lbl">Save</span></button>
@@ -6822,7 +6864,7 @@ function renderMsgBody(c, m) {
 
     case 'music': {
       return `<div class="music-card">
-        <div class="card-kicker" style="color:var(--brand)">🎵 MUSIC SHARE ${p.sharedBy ? `· ${esc(p.sharedBy)}` : ''}</div>
+        <div class="card-kicker inline-ico-pill" style="color:var(--brand)">${icon('music')} <span>Music share ${p.sharedBy ? `· ${esc(p.sharedBy)}` : ''}</div>
         <div class="music-top">
           ${p.artwork ? `<img class="music-art" src="${esc(p.artwork)}" alt="">` : `<div class="music-art"></div>`}
           <div class="music-meta">
@@ -6942,7 +6984,7 @@ function updateMessageDOM(m, c) {
       const isLive = !m.live?.ended && (m.live?.until || 0) > Date.now();
       const kicker = existingCard.querySelector('.card-kicker');
       if (kicker) {
-        kicker.innerHTML = isLive ? '<span class="live-dot"></span> LIVE LOCATION' : '📍 LOCATION ENDED';
+        kicker.innerHTML = isLive ? '<span class="live-dot"></span> LIVE LOCATION' : `${icon('pin')} LOCATION ENDED`;
       }
       const lbl = existingCard.querySelector('.row.between span');
       if (lbl) {
@@ -7014,7 +7056,7 @@ function updateMessageDOM(m, c) {
     const metaRight = m._optimistic
       ? `<span class="checks pending">◷</span>`
       : (c.type === 'channel'
-        ? `<span>👁️ ${m.views || 1}</span>`
+        ? `<span class="inline-ico-pill">${icon('eye')} ${m.views || 1}</span>`
         : (out ? `<span class="checks ${readCount ? 'read' : ''}">${readCount ? '✓✓' : '✓'}</span>` : ''));
     const isStarred = (m.starredBy || []).includes(S.user.id);
     const starBadge = isStarred ? `<span class="star-badge" title="Starred">${icon('starFill')}</span>` : '';
@@ -7051,7 +7093,7 @@ function handleTodoCheck(el, chat) {
     const items = (m._plain || m.body || {}).items || [];
     const doneCount = items.filter(it => m.checks[it.id]).length;
     const kicker = card.querySelector('.card-kicker');
-    if (kicker) kicker.textContent = `✅ SHARED TO-DO · ${doneCount}/${items.length} done`;
+    if (kicker) kicker.innerHTML = `${icon('check')} <span>Shared to-do · ${doneCount}/${items.length} done</span>`;
 
     let bySmall = el.querySelector('small.muted');
     if (!wasDone) {
@@ -7922,7 +7964,22 @@ function bindMessageInteractions(root, chat) {
     handleTodoCheck(el, chat);
   });
   $$('[data-stoplive]', root).forEach(el => el.onclick = () => stopLiveLocation(el.dataset.stoplive));
-  $$('[data-dl]', root).forEach(el => el.onclick = () => downloadAttachment(chat, el.dataset.dl));
+  $$('[data-docpreview]', root).forEach(el => el.onclick = e => {
+    e.stopPropagation();
+    openInChatDocPreview(chat, el.dataset.docpreview);
+  });
+  $$('[data-dlsave]', root).forEach(el => el.onclick = e => {
+    e.stopPropagation();
+    downloadAttachment(chat, el.dataset.dlsave, { forceSaveOnly: true });
+  });
+  $$('[data-dl]', root).forEach(el => el.onclick = () => {
+    const mid = el.dataset.dl;
+    if (window._zovioDocCache?.has(mid)) {
+      openInChatDocPreview(chat, mid);
+    } else {
+      downloadAttachment(chat, mid);
+    }
+  });
   $$('[data-vo]', root).forEach(el => el.onclick = () => openViewOnce(chat, el.dataset.vo));
   bindSharedNoteCardEvents(root, chat);
   $$('[data-retry-upload]', root).forEach(btn => {
@@ -8163,7 +8220,7 @@ async function _onIncomingMessageImpl(m, isNew) {
         const plainTxt = (m.kind !== 'call' && !m._decryptFailed && (m._plain?.text || m.decryptedText || (typeof m.text === 'string' ? m.text : ''))) || '';
         if (chatLocked) snippet = 'Unlock Zovio to view protected message';
         else if (m.kind === 'call') snippet = callInfo?.mode === 'video' ? 'Missed video call' : 'Missed voice call';
-        else if (m.kind === 'note') snippet = m._decryptFailed ? 'Shared Note' : ('📝 ' + (m._plain?.title || 'Shared Note'));
+        else if (m.kind === 'note') snippet = m._decryptFailed ? 'Shared Note' : ('Note: ' + (m._plain?.title || 'Shared Note'));
         else if (m.kind === 'photo' || m.kind === 'image') snippet = 'Photo';
         else if (m.kind === 'audio' || m.kind === 'voice') snippet = 'Voice note';
         else if (m.kind === 'video') snippet = 'Video';
@@ -10298,7 +10355,467 @@ window.zovioSaveBlobFile = async function zovioSaveBlobFile(blobOrUrl, rawName, 
   }
 };
 
-async function downloadAttachment(chat, mid) {
+window._zovioDocCache = window._zovioDocCache || new Map();
+
+let _pdfJsPromise = null;
+function loadPdfJsLib() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if (_pdfJsPromise) return _pdfJsPromise;
+  _pdfJsPromise = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    s.async = true;
+    s.onload = () => {
+      if (window.pdfjsLib) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        resolve(window.pdfjsLib);
+      } else {
+        reject(new Error('PDF renderer failed to initialize'));
+      }
+    };
+    s.onerror = () => reject(new Error('Could not load PDF preview engine'));
+    document.head.appendChild(s);
+  }).catch(err => {
+    _pdfJsPromise = null;
+    throw err;
+  });
+  return _pdfJsPromise;
+}
+
+async function renderPdfThumbDataUrl(pdfBytes) {
+  try {
+    const pdfjs = await loadPdfJsLib();
+    const doc = await pdfjs.getDocument({ data: pdfBytes.slice(0) }).promise;
+    const page = await doc.getPage(1);
+    const vp = page.getViewport({ scale: 1.1 });
+    const canvas = document.createElement('canvas');
+    const maxW = 420;
+    const ratio = Math.min(1, maxW / vp.width);
+    canvas.width = Math.max(1, Math.round(vp.width * ratio));
+    canvas.height = Math.max(1, Math.round(vp.height * ratio));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport: page.getViewport({ scale: 1.1 * ratio }) }).promise;
+    const thumbDataUrl = canvas.toDataURL('image/jpeg', 0.84);
+    const pageCount = doc.numPages || 1;
+    try { doc.destroy(); } catch {}
+    return { thumbDataUrl, pageCount };
+  } catch (err) {
+    console.warn('[pdf] thumbnail render notice:', err?.message || err);
+    return { thumbDataUrl: null, pageCount: null };
+  }
+}
+
+async function renderPdfIntoContainer(pdfBytes, container, zoomScale = 1.0, rotation = 0, onPageChange = null) {
+  container.innerHTML = `<div class="wa-doc-pdf-loading"><span class="spinner" style="width:22px;height:22px;border-width:2.5px"></span><span>Rendering PDF pages…</span></div>`;
+  try {
+    const pdfjs = await loadPdfJsLib();
+    const doc = await pdfjs.getDocument({ data: pdfBytes.slice(0) }).promise;
+    container.innerHTML = '';
+    const dpr = Math.min(2.25, window.devicePixelRatio || 1);
+    const availW = Math.max(260, (container.clientWidth || window.innerWidth - 36) - 28);
+    const total = doc.numPages || 1;
+    const maxRender = Math.min(total, 40);
+    const pageWraps = [];
+    for (let pNum = 1; pNum <= maxRender; pNum++) {
+      const page = await doc.getPage(pNum);
+      const baseVp = page.getViewport({ scale: 1, rotation });
+      const fitScale = (availW / baseVp.width) * zoomScale;
+      const vp = page.getViewport({ scale: fitScale, rotation });
+      const wrap = document.createElement('div');
+      wrap.className = 'wa-doc-pdf-page';
+      wrap.dataset.pageNum = String(pNum);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(vp.width * dpr));
+      canvas.height = Math.max(1, Math.round(vp.height * dpr));
+      canvas.style.width = `${Math.round(vp.width)}px`;
+      canvas.style.height = `${Math.round(vp.height)}px`;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, vp.width, vp.height);
+      wrap.appendChild(canvas);
+      const pgLbl = document.createElement('div');
+      pgLbl.className = 'wa-doc-pdf-pgnum';
+      pgLbl.textContent = `${pNum} / ${total}`;
+      wrap.appendChild(pgLbl);
+      container.appendChild(wrap);
+      pageWraps.push(wrap);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    }
+    if (onPageChange && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => {
+        let best = null;
+        for (const e of entries) {
+          if (e.isIntersecting && (!best || e.intersectionRatio > best.intersectionRatio)) best = e;
+        }
+        if (best) onPageChange(Number(best.target.dataset.pageNum || 1), total);
+      }, { root: container, threshold: [0.25, 0.55] });
+      pageWraps.forEach(w => io.observe(w));
+    }
+    if (total > maxRender) {
+      const more = document.createElement('div');
+      more.className = 'wa-doc-pdf-more muted xs';
+      more.textContent = `Showing first ${maxRender} of ${total} pages — tap Save to open the full PDF.`;
+      container.appendChild(more);
+    }
+    return { total, pageWraps };
+  } catch (err) {
+    container.innerHTML = `
+      <div class="wa-doc-modal-fallback">
+        <div class="wa-doc-badge is-pdf lg"><span>PDF</span></div>
+        <h4>Preview unavailable</h4>
+        <p class="muted xs">${esc(err?.message || 'Could not render PDF pages. Tap Save or Share to open externally.')}</p>
+      </div>`;
+    return { total: 1, pageWraps: [] };
+  }
+}
+
+const _extScriptPromises = {};
+function loadExternalScriptOnce(src, globalCheck) {
+  if (globalCheck()) return Promise.resolve();
+  if (_extScriptPromises[src]) return _extScriptPromises[src];
+  _extScriptPromises[src] = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.async = true;
+    s.onload = () => globalCheck() ? resolve() : reject(new Error('Preview library failed to load'));
+    s.onerror = () => reject(new Error('Could not load document preview engine'));
+    document.head.appendChild(s);
+  }).catch(err => {
+    delete _extScriptPromises[src];
+    throw err;
+  });
+  return _extScriptPromises[src];
+}
+
+async function renderDocxIntoContainer(arrayBuf, container) {
+  container.innerHTML = `<div class="wa-doc-pdf-loading"><span class="spinner" style="width:22px;height:22px;border-width:2.5px"></span><span>Formatting Word document…</span></div>`;
+  try {
+    await loadExternalScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js', () => Boolean(window.mammoth));
+    const res = await window.mammoth.convertToHtml({ arrayBuffer: arrayBuf.slice(0) });
+    const safeHtml = String(res.value || '').replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+    const plainWords = (safeHtml.replace(/<[^>]+>/g, ' ').trim().match(/\S+/g) || []).length;
+    const readMin = Math.max(1, Math.ceil(plainWords / 220));
+    container.innerHTML = `
+      <div class="wa-doc-viewer-shell">
+        <div class="wa-doc-subbar">
+          <div class="wa-doc-find-wrap">
+            ${icon('search')}
+            <input type="search" id="docWordFindIn" placeholder="Find in document…">
+            <span class="xs muted" id="docWordFindStat" style="font-variant-numeric:tabular-nums"></span>
+          </div>
+          <div class="row gap-xs align-center">
+            <span class="xs muted" style="font-family:var(--mono)">${plainWords.toLocaleString()} words · ${readMin}m read</span>
+            <button type="button" class="wa-doc-zoom-btn" id="docWordFontDec" title="Smaller text">A−</button>
+            <button type="button" class="wa-doc-zoom-btn" id="docWordFontInc" title="Larger text">A+</button>
+          </div>
+        </div>
+        <div class="wa-doc-office-scroll">
+          <div class="wa-doc-word-sheet" id="docWordSheet">${safeHtml || '<p class="muted">Empty Word document</p>'}</div>
+        </div>
+      </div>`;
+    const sheet = container.querySelector('#docWordSheet');
+    const baseHtml = sheet.innerHTML;
+    let fontSize = 14.5;
+    container.querySelector('#docWordFontDec').onclick = () => { fontSize = Math.max(11, fontSize - 1.5); sheet.style.fontSize = `${fontSize}px`; };
+    container.querySelector('#docWordFontInc').onclick = () => { fontSize = Math.min(22, fontSize + 1.5); sheet.style.fontSize = `${fontSize}px`; };
+    const findIn = container.querySelector('#docWordFindIn');
+    const findStat = container.querySelector('#docWordFindStat');
+    findIn.oninput = () => {
+      const q = findIn.value.trim();
+      sheet.innerHTML = baseHtml;
+      if (!q) { findStat.textContent = ''; return; }
+      const escQ = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp(`(${escQ})`, 'gi');
+      let count = 0;
+      const walker = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      for (const n of nodes) {
+        if (!re.test(n.nodeValue)) continue;
+        re.lastIndex = 0;
+        const span = document.createElement('span');
+        span.innerHTML = esc(n.nodeValue).replace(re, (m) => { count++; return `<mark class="wa-doc-mark">${m}</mark>`; });
+        n.parentNode.replaceChild(span, n);
+      }
+      findStat.textContent = count ? `${count} match${count === 1 ? '' : 'es'}` : '0';
+      sheet.querySelector('.wa-doc-mark')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    };
+  } catch (err) {
+    container.innerHTML = `<div class="wa-doc-modal-fallback"><div class="wa-doc-badge is-docx lg"><span>DOCX</span></div><h4>Word preview unavailable</h4><p class="muted xs">${esc(err?.message || 'Tap Save or Share to open this Word document in an external app.')}</p></div>`;
+  }
+}
+
+function excelColName(idx) {
+  let s = '', n = idx;
+  while (n >= 0) { s = String.fromCharCode(65 + (n % 26)) + s; n = Math.floor(n / 26) - 1; }
+  return s;
+}
+
+async function renderExcelIntoContainer(arrayBuf, container) {
+  container.innerHTML = `<div class="wa-doc-pdf-loading"><span class="spinner" style="width:22px;height:22px;border-width:2.5px"></span><span>Loading spreadsheet…</span></div>`;
+  try {
+    await loadExternalScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', () => Boolean(window.XLSX));
+    const wb = window.XLSX.read(new Uint8Array(arrayBuf.slice(0)), { type: 'array' });
+    const names = wb.SheetNames || [];
+    if (!names.length) throw new Error('No sheets found in workbook');
+    let activeSheet = names[0];
+    let filterText = '';
+
+    const buildGridHtml = (sheetName, filterQ) => {
+      const ws = wb.Sheets[sheetName];
+      const allRows = window.XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' }).slice(0, 600);
+      if (!allRows.length) return { html: `<div style="padding:24px;color:#64748b">Sheet "${esc(sheetName)}" is empty.</div>`, rows: 0, cols: 0 };
+      const q = String(filterQ || '').trim().toLowerCase();
+      const rows = q ? allRows.filter((r, i) => i === 0 || (Array.isArray(r) && r.some(c => String(c ?? '').toLowerCase().includes(q)))) : allRows;
+      const maxCols = Math.min(40, Math.max(...allRows.map(r => (Array.isArray(r) ? r.length : 0)), 1));
+      let thead = '<thead><tr><th class="xl-corner">#</th>';
+      for (let ci = 0; ci < maxCols; ci++) thead += `<th class="xl-col-h">${excelColName(ci)}</th>`;
+      thead += '</tr></thead>';
+      const bodyRows = rows.map((r, ri) => {
+        let tds = `<td class="xl-row-h">${ri + 1}</td>`;
+        for (let ci = 0; ci < maxCols; ci++) {
+          const val = String(r?.[ci] ?? '');
+          const ref = `${excelColName(ci)}${ri + 1}`;
+          tds += `<td data-cell-ref="${ref}" data-cell-val="${esc(val)}">${esc(val)}</td>`;
+        }
+        return `<tr class="${ri === 0 ? 'xl-first-row' : ''}">${tds}</tr>`;
+      }).join('');
+      return { html: `<table class="wa-doc-excel-table">${thead}<tbody>${bodyRows}</tbody></table>`, rows: rows.length, cols: maxCols };
+    };
+
+    container.innerHTML = `
+      <div class="wa-doc-excel-wrap">
+        <div class="wa-doc-subbar">
+          <div class="wa-doc-fx-bar" id="docExcelFxBar"><span class="xl-fx-tag" id="docExcelCellRef">A1</span><span class="xl-fx-val" id="docExcelCellVal">Tap any cell to inspect value</span></div>
+          <div class="wa-doc-find-wrap" style="max-width:210px">
+            ${icon('search')}
+            <input type="search" id="docExcelFilterIn" placeholder="Filter rows…">
+          </div>
+        </div>
+        <div class="wa-doc-excel-grid-scroll" id="docExcelGrid"></div>
+        <div class="wa-doc-sheet-tabs" id="docExcelTabs">
+          ${names.map((n, i) => `<button type="button" class="wa-doc-sheet-tab ${i === 0 ? 'active' : ''}" data-sheet="${esc(n)}">${esc(n)}</button>`).join('')}
+          <span class="xs muted" id="docExcelDims" style="margin-left:auto;font-family:var(--mono)"></span>
+        </div>
+      </div>`;
+
+    const grid = container.querySelector('#docExcelGrid');
+    const dimsEl = container.querySelector('#docExcelDims');
+    const refEl = container.querySelector('#docExcelCellRef');
+    const valEl = container.querySelector('#docExcelCellVal');
+
+    const paint = () => {
+      const built = buildGridHtml(activeSheet, filterText);
+      grid.innerHTML = built.html;
+      if (dimsEl) dimsEl.textContent = `${built.rows} × ${built.cols}`;
+      grid.querySelectorAll('td[data-cell-ref]').forEach(td => {
+        td.onclick = () => {
+          grid.querySelectorAll('td.is-sel').forEach(x => x.classList.remove('is-sel'));
+          td.classList.add('is-sel');
+          if (refEl) refEl.textContent = td.dataset.cellRef;
+          if (valEl) valEl.textContent = td.dataset.cellVal || '(empty)';
+        };
+      });
+    };
+    paint();
+
+    container.querySelector('#docExcelFilterIn').oninput = (e) => { filterText = e.target.value; paint(); };
+    container.querySelectorAll('[data-sheet]').forEach(btn => {
+      btn.onclick = () => {
+        activeSheet = btn.dataset.sheet;
+        container.querySelectorAll('[data-sheet]').forEach(b => b.classList.toggle('active', b === btn));
+        paint();
+      };
+    });
+  } catch (err) {
+    container.innerHTML = `<div class="wa-doc-modal-fallback"><div class="wa-doc-badge is-xlsx lg"><span>XLSX</span></div><h4>Spreadsheet preview unavailable</h4><p class="muted xs">${esc(err?.message || 'Tap Save or Share to open this spreadsheet externally.')}</p></div>`;
+  }
+}
+
+async function renderPptxIntoContainer(arrayBuf, container) {
+  container.innerHTML = `<div class="wa-doc-pdf-loading"><span class="spinner" style="width:22px;height:22px;border-width:2.5px"></span><span>Loading slides…</span></div>`;
+  try {
+    await loadExternalScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', () => Boolean(window.JSZip));
+    const zip = await window.JSZip.loadAsync(arrayBuf.slice(0));
+    const slideFiles = Object.keys(zip.files)
+      .filter(k => /^ppt\/slides\/slide\d+\.xml$/i.test(k))
+      .sort((a, b) => Number(a.match(/(\d+)\.xml$/)[1]) - Number(b.match(/(\d+)\.xml$/)[1]));
+    if (!slideFiles.length) throw new Error('No slides found in presentation');
+    const parser = new DOMParser();
+    const cards = [];
+    for (let i = 0; i < slideFiles.length; i++) {
+      const xmlText = await zip.files[slideFiles[i]].async('string');
+      const xmlDoc = parser.parseFromString(xmlText, 'application/xml');
+      const paras = Array.from(xmlDoc.getElementsByTagNameNS('*', 'p'))
+        .map(pEl => Array.from(pEl.getElementsByTagNameNS('*', 't')).map(t => t.textContent || '').join('').trim())
+        .filter(Boolean);
+      const title = paras[0] || `Slide ${i + 1}`;
+      const bodyLines = paras.slice(1);
+      cards.push(`
+        <div class="wa-doc-ppt-slide" data-slide-idx="${i}">
+          <div class="wa-doc-ppt-num">Slide ${i + 1} of ${slideFiles.length}</div>
+          <div class="wa-doc-ppt-title">${esc(title)}</div>
+          ${bodyLines.length ? `<div class="wa-doc-ppt-lines">${bodyLines.map(l => `<div>• ${esc(l)}</div>`).join('')}</div>` : '<div class="muted xs">Visual / media slide</div>'}
+        </div>`);
+    }
+    container.innerHTML = `
+      <div class="wa-doc-viewer-shell">
+        <div class="wa-doc-ppt-list" id="docPptList">${cards.join('')}</div>
+        <div class="wa-doc-zoom-dock">
+          <button type="button" class="wa-doc-zoom-btn" id="docPptPrev">Prev</button>
+          <span class="wa-doc-zoom-val" id="docPptStat">1 / ${slideFiles.length}</span>
+          <button type="button" class="wa-doc-zoom-btn" id="docPptNext">Next</button>
+        </div>
+      </div>`;
+    let cur = 0;
+    const slides = Array.from(container.querySelectorAll('.wa-doc-ppt-slide'));
+    const stat = container.querySelector('#docPptStat');
+    const goTo = (idx) => {
+      cur = Math.max(0, Math.min(slides.length - 1, idx));
+      slides[cur]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (stat) stat.textContent = `${cur + 1} / ${slides.length}`;
+    };
+    container.querySelector('#docPptPrev').onclick = () => goTo(cur - 1);
+    container.querySelector('#docPptNext').onclick = () => goTo(cur + 1);
+  } catch (err) {
+    container.innerHTML = `<div class="wa-doc-modal-fallback"><div class="wa-doc-badge is-pptx lg"><span>PPTX</span></div><h4>Presentation preview unavailable</h4><p class="muted xs">${esc(err?.message || 'Tap Save or Share to open this presentation externally.')}</p></div>`;
+  }
+}
+
+function openInChatDocPreview(chat, mid) {
+  const m = (S.msgs.get(chat?.id || S.activeChatId) || []).find(x => x.id === mid);
+  const cached = window._zovioDocCache.get(mid);
+  if (!cached) return downloadAttachment(chat, mid);
+  const p = m?._plain || m?.body || {};
+  const fileName = cached.name || p.name || 'Document';
+  const ext = (fileName.split('.').pop() || '').toUpperCase().slice(0, 6) || 'FILE';
+  const isPdf = cached.isPdf;
+  const isDocx = cached.isDocx;
+  const isXlsx = cached.isXlsx;
+  const isPptx = cached.isPptx;
+  const isImage = cached.isImage;
+  const isAudio = cached.isAudio;
+  const isVideo = cached.isVideo;
+  const isText = Boolean(cached.fullText !== undefined && cached.fullText !== null);
+  const badgeCls = isPdf ? 'is-pdf' : (isDocx ? 'is-docx' : (isXlsx ? 'is-xlsx' : (isPptx ? 'is-pptx' : '')));
+
+  let viewerHtml = '';
+  if (isPdf) {
+    viewerHtml = `
+      <div class="wa-doc-pdf-canvas-list" id="docPdfCanvasList"></div>
+      <div class="wa-doc-zoom-dock" id="docPdfZoomDock">
+        <button type="button" class="wa-doc-zoom-btn" id="docPdfPrev" aria-label="Previous page">‹</button>
+        <span class="wa-doc-zoom-val" id="docPdfPageVal">1 / ${cached.pageCount || 1}</span>
+        <button type="button" class="wa-doc-zoom-btn" id="docPdfNext" aria-label="Next page">›</button>
+        <span class="wa-doc-dock-sep"></span>
+        <button type="button" class="wa-doc-zoom-btn" id="docPdfZoomOut" aria-label="Zoom out">−</button>
+        <span class="wa-doc-zoom-val" id="docPdfZoomVal">100%</span>
+        <button type="button" class="wa-doc-zoom-btn" id="docPdfZoomIn" aria-label="Zoom in">+</button>
+        <button type="button" class="wa-doc-zoom-btn" id="docPdfRotate" title="Rotate 90°" aria-label="Rotate">${icon('refresh')}</button>
+      </div>`;
+  } else if (isDocx || isXlsx || isPptx) {
+    viewerHtml = `<div id="docOfficeHost" style="width:100%;height:100%"></div>`;
+  } else if (isImage) {
+    viewerHtml = `<div class="wa-doc-modal-media"><img src="${esc(cached.url)}" alt="${esc(fileName)}"></div>`;
+  } else if (isVideo) {
+    viewerHtml = `<div class="wa-doc-modal-media"><video src="${esc(cached.url)}" controls playsinline></video></div>`;
+  } else if (isAudio) {
+    viewerHtml = `<div class="wa-doc-modal-media"><audio src="${esc(cached.url)}" controls style="width:100%"></audio></div>`;
+  } else if (isText) {
+    viewerHtml = `<pre class="wa-doc-modal-text">${esc(cached.fullText.slice(0, 120000))}</pre>`;
+  } else {
+    viewerHtml = `
+      <div class="wa-doc-modal-fallback">
+        <div class="wa-doc-badge lg"><span>${esc(ext)}</span></div>
+        <h4>${esc(fileName)}</h4>
+        <p class="muted xs">${fmtBytes(cached.size || p.size || 0)} · Saved to your device</p>
+        <p class="muted xs">Inline preview isn't available for .${esc(ext.toLowerCase())} files. Use Save or Share to open externally.</p>
+      </div>`;
+  }
+
+  const metaSub = `${fmtBytes(cached.size || p.size || 0)}${cached.pageCount ? ` · ${cached.pageCount} page${cached.pageCount === 1 ? '' : 's'}` : ''}`;
+
+  showModal(fileName, `
+    <div class="wa-doc-modal-shell">
+      <div class="wa-doc-modal-bar">
+        <div class="wa-doc-meta-chip">
+          <span class="wa-doc-badge ${badgeCls}">${esc(ext)}</span>
+          <span class="muted xs" style="font-variant-numeric:tabular-nums">${metaSub}</span>
+        </div>
+        <div class="row gap-xs">
+          <button type="button" class="btn ghost sm" id="docPrevShareBtn">${icon('share')} <span>Share</span></button>
+          <button type="button" class="btn primary sm" id="docPrevSaveBtn">${icon('download')} <span>Save</span></button>
+        </div>
+      </div>
+      <div class="wa-doc-modal-body">${viewerHtml}</div>
+    </div>
+  `, mbox => {
+    mbox.closest('.modal-box, .modal')?.classList.add('wa-doc-preview-modal');
+    hydrateIcons(mbox);
+    $('#docPrevSaveBtn', mbox).onclick = () => window.zovioSaveBlobFile(cached.url, fileName, cached.mime || '');
+    $('#docPrevShareBtn', mbox).onclick = () => shareChatMessage(chat, m || mid);
+
+    const getBytes = async () => {
+      if (cached.rawBytes) return cached.rawBytes;
+      const b = await (await fetch(cached.url)).blob();
+      cached.rawBytes = await b.arrayBuffer();
+      return cached.rawBytes;
+    };
+
+    if (isPdf) {
+      const listEl = $('#docPdfCanvasList', mbox);
+      const valEl = $('#docPdfZoomVal', mbox);
+      const pgEl = $('#docPdfPageVal', mbox);
+      let zScale = 1.0;
+      let rot = 0;
+      let curPg = 1;
+      let totalPgs = cached.pageCount || 1;
+      let wraps = [];
+      const runRender = async () => {
+        if (valEl) valEl.textContent = `${Math.round(zScale * 100)}%`;
+        let bytes = cached.pdfBytes;
+        if (!bytes) {
+          bytes = new Uint8Array(await getBytes());
+          cached.pdfBytes = bytes;
+        }
+        const res = await renderPdfIntoContainer(bytes, listEl, zScale, rot, (pNum, tot) => {
+          curPg = pNum;
+          totalPgs = tot;
+          if (pgEl) pgEl.textContent = `${curPg} / ${totalPgs}`;
+        });
+        totalPgs = res.total;
+        wraps = res.pageWraps;
+        if (pgEl) pgEl.textContent = `${curPg} / ${totalPgs}`;
+      };
+      runRender();
+      $('#docPdfZoomOut', mbox).onclick = () => { zScale = Math.max(0.6, +(zScale - 0.2).toFixed(2)); runRender(); };
+      $('#docPdfZoomIn', mbox).onclick = () => { zScale = Math.min(2.4, +(zScale + 0.2).toFixed(2)); runRender(); };
+      $('#docPdfRotate', mbox).onclick = () => { rot = (rot + 90) % 360; runRender(); };
+      $('#docPdfPrev', mbox).onclick = () => {
+        curPg = Math.max(1, curPg - 1);
+        wraps[curPg - 1]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (pgEl) pgEl.textContent = `${curPg} / ${totalPgs}`;
+      };
+      $('#docPdfNext', mbox).onclick = () => {
+        curPg = Math.min(totalPgs, curPg + 1);
+        wraps[curPg - 1]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (pgEl) pgEl.textContent = `${curPg} / ${totalPgs}`;
+      };
+    } else if (isDocx || isXlsx || isPptx) {
+      const hostEl = $('#docOfficeHost', mbox);
+      getBytes().then(ab => {
+        if (isDocx) renderDocxIntoContainer(ab, hostEl);
+        else if (isXlsx) renderExcelIntoContainer(ab, hostEl);
+        else if (isPptx) renderPptxIntoContainer(ab, hostEl);
+      });
+    }
+  });
+}
+
+async function downloadAttachment(chat, mid, opts = {}) {
   const m = (S.msgs.get(chat.id) || []).find(x => x.id === mid);
   if (!m) return;
   const p = m._plain || m.body || {};
@@ -10308,9 +10825,103 @@ async function downloadAttachment(chat, mid) {
     const url = await fetchDecryptedBlob(m, pct => {
       if (prog && prog.firstElementChild) prog.firstElementChild.style.width = `${pct}%`;
     });
-    const fallbackExt = (p.mime || '').includes('pdf') ? 'pdf' : (m.kind === 'image' ? 'jpg' : m.kind === 'video' ? 'mp4' : 'bin');
+    const rawMime = String(p.mime || '').toLowerCase();
+    const fallbackExt = rawMime.includes('pdf') ? 'pdf' : (m.kind === 'image' ? 'jpg' : m.kind === 'video' ? 'mp4' : 'bin');
     const fileName = p.name || `zovio-${m.kind || 'file'}-${Date.now()}.${fallbackExt}`;
+    const ext = (fileName.split('.').pop() || '').toLowerCase();
+    const isPdf = rawMime.includes('pdf') || ext === 'pdf';
+    const isDocx = rawMime.includes('wordprocessingml') || ext === 'docx';
+    const isXlsx = rawMime.includes('spreadsheetml') || rawMime.includes('ms-excel') || ext === 'xlsx' || ext === 'xls' || ext === 'csv';
+    const isPptx = rawMime.includes('presentationml') || rawMime.includes('powerpoint') || ext === 'pptx';
+    const isImage = rawMime.startsWith('image/') || /^(png|jpe?g|webp|gif|svg)$/.test(ext);
+    const isVideo = rawMime.startsWith('video/') || /^(mp4|webm|mov)$/.test(ext);
+    const isAudio = rawMime.startsWith('audio/') || /^(mp3|wav|ogg|m4a|webm)$/.test(ext);
+    const isTextLike = !isXlsx && (rawMime.startsWith('text/') || rawMime.includes('json') || rawMime.includes('xml') || /^(txt|md|json|js|ts|py|html|css|log|xml|yaml|yml)$/.test(ext));
+
+    let fullText = null;
+    let textSnippet = '';
+    let pdfBytes = null;
+    let rawBytes = null;
+    let thumbDataUrl = null;
+    let pageCount = null;
+
+    if (isPdf) {
+      try {
+        const b = await (await fetch(url)).blob();
+        rawBytes = await b.arrayBuffer();
+        pdfBytes = new Uint8Array(rawBytes);
+        const thumbRes = await renderPdfThumbDataUrl(pdfBytes);
+        thumbDataUrl = thumbRes.thumbDataUrl;
+        pageCount = thumbRes.pageCount;
+      } catch {}
+    } else if (isDocx || isXlsx || isPptx) {
+      try {
+        const b = await (await fetch(url)).blob();
+        rawBytes = await b.arrayBuffer();
+      } catch {}
+    } else if (isTextLike) {
+      try {
+        const b = await (await fetch(url)).blob();
+        fullText = await b.text();
+        textSnippet = fullText.split(/\r?\n/).slice(0, 6).join('\n').slice(0, 320);
+      } catch {}
+    }
+
+    if (m.kind === 'file') {
+      window._zovioDocCache.set(mid, {
+        url,
+        name: fileName,
+        mime: p.mime || '',
+        size: p.size || 0,
+        isPdf,
+        isDocx,
+        isXlsx,
+        isPptx,
+        isImage,
+        isVideo,
+        isAudio,
+        fullText,
+        textSnippet,
+        pdfBytes,
+        rawBytes,
+        thumbDataUrl,
+        pageCount,
+      });
+      // Re-render this message bubble's document card in-place to display WhatsApp-style inline preview
+      const wrapEl = document.querySelector(`[data-docwrap="${CSS.escape(mid)}"]`);
+      if (wrapEl && typeof renderMessageBody === 'function') {
+        const host = wrapEl.parentElement;
+        if (host) {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = renderMessageBody(m);
+          const freshWrap = tmp.querySelector(`[data-docwrap="${CSS.escape(mid)}"]`);
+          if (freshWrap) {
+            wrapEl.replaceWith(freshWrap);
+            hydrateIcons(freshWrap);
+            $$('[data-docpreview]', freshWrap).forEach(el => el.onclick = e => {
+              e.stopPropagation();
+              openInChatDocPreview(chat, el.dataset.docpreview);
+            });
+            $$('[data-dlsave]', freshWrap).forEach(el => el.onclick = e => {
+              e.stopPropagation();
+              downloadAttachment(chat, el.dataset.dlsave, { forceSaveOnly: true });
+            });
+            $$('[data-share]', freshWrap).forEach(el => el.onclick = e => {
+              e.stopPropagation();
+              shareChatMessage(chat, el.dataset.share);
+            });
+            $$('[data-dl]', freshWrap).forEach(el => el.onclick = () => openInChatDocPreview(chat, mid));
+          }
+        }
+      }
+    }
+
     await window.zovioSaveBlobFile(url, fileName, p.mime || '');
+
+    // Automatically open WhatsApp-style in-chat document preview after downloading previewable files
+    if (m.kind === 'file' && !opts.forceSaveOnly && (isPdf || isDocx || isXlsx || isPptx || isImage || isTextLike || isAudio || isVideo)) {
+      openInChatDocPreview(chat, mid);
+    }
   } catch (e) {
     if (e?.name !== 'AbortError') toast(e?.message || 'Download failed', 'err');
   } finally {
@@ -10464,7 +11075,7 @@ async function openViewOnce(chat, mid) {
       </div>
 
       <div style="padding:12px 20px;text-align:center;background:rgba(12,14,22,0.95);border-top:1px solid rgba(255,255,255,0.08);color:rgba(255,255,255,0.7);font-size:12px">
-        🔒 This ${isVideo ? 'video' : 'photo'} is permanently deleted from the server and will self-destruct upon closing.
+        ${icon('lock')} This ${isVideo ? 'video' : 'photo'} is permanently deleted from the server and will self-destruct upon closing.
       </div>
     `;
 
@@ -11827,7 +12438,7 @@ function openNewChatModal() {
 }
 
 function openNewChannelModal() {
-  showModal('🔥 Launch a ZovioCast', `
+  showModal('Launch a ZovioCast', `
     <div class="row gap-s">
       <input id="chEmoji" value="🌶️" style="width:58px;text-align:center;font-size:20px">
       <input id="chName" placeholder="ZovioCast title (e.g. Spicy Design Drops)">
@@ -12362,7 +12973,7 @@ function openStarredContentModal(c) {
             const mainUrl = urls[0] || '';
             bodyHTML = `
               <div class="starred-link-row">
-                <div class="starred-link-icon">🔗</div>
+                <div class="starred-link-icon">${icon('link')}</div>
                 <div class="starred-link-info">
                   <a href="${esc(mainUrl)}" target="_blank" rel="noopener noreferrer" class="starred-link-url">${esc(mainUrl)}</a>
                   <div class="muted" style="font-size:11.5px;margin-top:2px">${esc(txt.length > 80 ? txt.slice(0, 80) + '…' : txt)}</div>

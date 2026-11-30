@@ -252,7 +252,7 @@ export default function CallView({ callSession, onEndCall }) {
 
         <div className="flex items-center gap-2">
           <span className="text-xs text-white/50 font-medium flex items-center gap-1">
-            🔒 End-to-End Encrypted
+            End-to-End Encrypted
           </span>
         </div>
       </header>

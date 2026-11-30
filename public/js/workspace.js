@@ -973,7 +973,7 @@ function openSingleEventModal(e, onRefresh) {
         </div>
 
         <div class="row gap-xs align-center muted xs" style="color:var(--text-1)">
-          <span>📅 ${esc(formattedDate)}</span>
+          <span class="inline-ico-pill">${icon('calendar')} <span>${esc(formattedDate)}</span></span>
           <span>·</span>
           <span>⏰ ${esc(e.time || 'All day')}</span>
         </div>
@@ -1675,7 +1675,7 @@ async function buildSharedNotePayload(note) {
   const textParts = [title];
   if (body && body !== title) textParts.push(body);
   if (checklist.length) textParts.push(checklist.map(c => `${c.done ? '[x]' : '[ ]'} ${c.text}`).join('\n'));
-  if (files.length) textParts.push(files.map(f => `📎 ${f.name}${f.sizeText ? ` (${f.sizeText})` : ''}`).join('\n'));
+  if (files.length) textParts.push(files.map(f => `File: ${f.name}${f.sizeText ? ` (${f.sizeText})` : ''}`).join('\n'));
 
   return {
     title,
@@ -4322,6 +4322,8 @@ function renderWhiteboardTab(box) {
           </div>
         </div>
 
+        <div class="wb-docked-text-bar hidden" id="wbDockedTextBar"></div>
+
         <div class="wb-canvas-box" id="wbCanvasBox">
           <div class="wb-canvas-scroll" id="wbCanvasScroll">
             <div class="wb-zoom-spacer" id="wbZoomSpacer">
@@ -4762,7 +4764,7 @@ function renderWhiteboardTab(box) {
       // Top pin/header indicator
       c.fillStyle = 'rgba(0,0,0,0.3)';
       c.font = '700 11px sans-serif';
-      c.fillText('📌 NOTE', x + 12, y + 18);
+      c.fillText('NOTE', x + 12, y + 18);
 
       // Note Text
       if (!isSelected) {
@@ -4822,7 +4824,7 @@ function renderWhiteboardTab(box) {
       // Card Header
       c.fillStyle = '#ffffff';
       c.font = '700 12.5px "Plus Jakarta Sans", sans-serif';
-      c.fillText('📊' + (isSelected ? '' : ' ' + (s.title || (gType === 'bar' ? 'Performance Growth' : gType === 'line' ? 'Trend Line' : 'Distribution'))), x + 14, y + 24);
+      c.fillText((isSelected ? '' : (s.title || (gType === 'bar' ? 'Performance Growth' : gType === 'line' ? 'Trend Line' : 'Distribution'))), x + 14, y + 24);
 
       // Plot Area
       const axX = x + 38, axY = y + 42, axW = w - 54, axH = h - 74;
@@ -5063,7 +5065,13 @@ function renderWhiteboardTab(box) {
 
   // ---------------- Interactive Overlay Layer (Inline Editors & Controls) ----------------
   function updateOverlay() {
+    const dockedTextBar = $('#wbDockedTextBar', box);
     if (selectedIdx < 0 || !strokes[selectedIdx] || tool !== 'select') {
+      box.querySelector('.wb-wrap')?.classList.remove('is-text-editing');
+      if (dockedTextBar) {
+        dockedTextBar.classList.add('hidden');
+        dockedTextBar.innerHTML = '';
+      }
       overlayLayer.innerHTML = '';
       return;
     }
@@ -5072,9 +5080,13 @@ function renderWhiteboardTab(box) {
 
     let html = '';
 
-    // Action Confirmation: Tick and Cross at Bottom-Right (Text studio embeds its own in top bar)
+    // Action Confirmation: Tick and Cross at Bottom-Right (Text studio embeds its own in top docked bar)
     const isTextObj = s.tool === 'text';
     if (!isTextObj) {
+      if (dockedTextBar) {
+        dockedTextBar.classList.add('hidden');
+        dockedTextBar.innerHTML = '';
+      }
       const actX = Math.max(8, Math.min(Math.max(8, viewW - 86), b.x + b.w - 78));
       const actY = Math.max(8, Math.min(Math.max(8, viewH - 68), b.y + b.h + 8));
       html += `
@@ -5127,7 +5139,7 @@ function renderWhiteboardTab(box) {
         
         <div class="wb-graph-data-panel" style="left:${panelX}px;top:${panelY}px">
           <div class="wb-gpanel-head">
-            <span>📊 Graph Data & Type</span>
+            <span class="inline-ico-pill">${icon('poll')} <span>Graph Data &amp; Type</span></span>
             <div class="wb-gpanel-types">
               <button type="button" class="wb-gtype-btn ${gType === 'bar' ? 'active' : ''}" data-gtype="bar">Bar</button>
               <button type="button" class="wb-gtype-btn ${gType === 'line' ? 'active' : ''}" data-gtype="line">Line</button>
@@ -5148,104 +5160,120 @@ function renderWhiteboardTab(box) {
       `;
     }
 
-    // Text Object Inline Controls & Formatting Toolbar
+    // Toggle uncluttered text-editing mode on the whiteboard shell (hides zoom pill & bottom tool dock so nothing overlaps typing)
+    const wbShellEl = box.querySelector('.wb-wrap');
+    if (wbShellEl) {
+      wbShellEl.classList.toggle('is-text-editing', Boolean(s && s.tool === 'text'));
+    }
+
+    // Microsoft Whiteboard-Style Text Box & Top-Docked Viewport Toolbar (OUTSIDE zoomed canvas!)
     if (s.tool === 'text') {
-      const currentFontSize = s.fontSize || Math.max(18, (s.size || 4) * 4);
-      const isBold = s.bold !== false;
+      const currentFontSize = s.fontSize || Math.max(20, (s.size || 4) * 5);
+      const isBold = Boolean(s.bold);
       const isItalic = !!s.italic;
       const isUnderline = !!s.underline;
       const currentFont = s.fontFamily || '"Plus Jakarta Sans", sans-serif';
       const currentBg = s.bgColor || '';
-      const isNarrow = viewW < 600;
-      const maxBoxW = Math.max(140, viewW - 20);
-      const textW = Math.min(maxBoxW, Math.max(168, b.w));
-      const textH = Math.max(46, b.h);
-      const minTextTop = isNarrow ? 64 : 62;
-      const maxTextTop = Math.max(minTextTop, viewH - textH - 86);
-      const textX = Math.max(8, Math.min(Math.max(8, viewW - textW - 8), b.x));
-      const textY = Math.max(minTextTop, Math.min(maxTextTop, b.y));
+      const visibleW = canvasScroll?.clientWidth || viewW;
+      const isNarrow = visibleW < 680;
+      const boardW = canvas.width / (window.devicePixelRatio || 1) || viewW;
+      const maxBoxW = Math.max(200, Math.min(isNarrow ? visibleW - 24 : boardW - 24, 680));
+      const textW = Math.min(maxBoxW, Math.max(180, s.w || b.w || 220));
+      const textH = Math.max(Math.round(currentFontSize * 1.55), b.h || 48);
+      const textX = Math.max(12, b.x);
+      const textY = Math.max(16, b.y);
       s.pts[0].x = textX;
       s.pts[0].y = textY;
       s._topLeftCoords = true;
 
-      const tbMaxW = isNarrow ? Math.max(220, viewW - 16) : Math.min(540, Math.max(240, viewW - 16));
-      let tbY = isNarrow ? Math.max(8, (canvasScroll?.scrollTop || 0) + 8) : (textY - 56);
-      if (!isNarrow && tbY < 8) tbY = textY + textH + 40;
-      const tbX = isNarrow ? 8 : Math.max(8, Math.min(Math.max(8, viewW - tbMaxW - 8), textX));
-
-      html += `
-        <div class="wb-text-toolbar ${isNarrow ? 'is-compact' : ''}" id="wbTextToolbar" style="left:${tbX}px;top:${tbY}px;max-width:${tbMaxW}px">
-          <!-- Font Style -->
-          <select class="wb-text-font-select" id="wbTextFontSelect" title="Font Family">
+      const toolbarHtml = `
+        <div class="wb-text-toolbar ms-wb-toolbar ${isNarrow ? 'is-compact' : ''}" id="wbTextToolbar">
+          <select class="wb-text-font-select" id="wbTextFontSelect" title="Font family">
             <option value='"Plus Jakarta Sans", sans-serif' ${currentFont.includes('Jakarta') ? 'selected' : ''}>Sans</option>
             <option value='Georgia, "Times New Roman", serif' ${currentFont.includes('Georgia') || currentFont.includes('serif') ? 'selected' : ''}>Serif</option>
-            <option value='"Courier New", monospace' ${currentFont.includes('monospace') || currentFont.includes('Courier') ? 'selected' : ''}>Mono</option>
-            <option value='"Comic Sans MS", "Caveat", cursive' ${currentFont.includes('cursive') || currentFont.includes('Comic') ? 'selected' : ''}>Script</option>
-            <option value='Impact, sans-serif' ${currentFont.includes('Impact') ? 'selected' : ''}>Impact</option>
+            <option value='"JetBrains Mono", "Courier New", monospace' ${currentFont.includes('monospace') || currentFont.includes('Courier') ? 'selected' : ''}>Mono</option>
+            <option value='"Segoe Print", "Caveat", cursive' ${currentFont.includes('cursive') || currentFont.includes('Print') ? 'selected' : ''}>Script</option>
           </select>
 
-          <!-- Font Size Controls -->
           <div class="wb-text-size-wrap">
-            <button type="button" class="wb-tb-btn" id="wbTextSizeDec" title="Decrease size">−</button>
-            <input type="number" min="12" max="140" class="wb-text-size-input" id="wbTextSizeIn" value="${currentFontSize}" title="Font size in px">
-            <button type="button" class="wb-tb-btn" id="wbTextSizeInc" title="Increase size">+</button>
+            <button type="button" class="wb-tb-btn" id="wbTextSizeDec" title="Decrease font size" aria-label="Decrease font size">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <input type="number" min="12" max="140" class="wb-text-size-input" id="wbTextSizeIn" value="${currentFontSize}" aria-label="Font size">
+            <button type="button" class="wb-tb-btn" id="wbTextSizeInc" title="Increase font size" aria-label="Increase font size">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
           </div>
 
-          <div class="wb-tb-sep"></div>
+          <div class="wb-fmt-seg" role="group" aria-label="Text style">
+            <button type="button" class="wb-tb-btn ${isBold ? 'active' : ''}" id="wbTextBoldBtn" title="Bold" aria-label="Bold">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/><path d="M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/></svg>
+            </button>
+            <button type="button" class="wb-tb-btn ${isItalic ? 'active' : ''}" id="wbTextItalicBtn" title="Italic" aria-label="Italic">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="4" x2="10" y2="4"/><line x1="14" y1="20" x2="5" y2="20"/><line x1="15" y1="4" x2="9" y2="20"/></svg>
+            </button>
+            <button type="button" class="wb-tb-btn ${isUnderline ? 'active' : ''}" id="wbTextUnderlineBtn" title="Underline" aria-label="Underline">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v7a6 6 0 0 0 6 6 6 6 0 0 0 6-6V3"/><line x1="4" y1="21" x2="20" y2="21"/></svg>
+            </button>
+          </div>
 
-          <!-- Bold, Italic, Underline -->
-          <button type="button" class="wb-tb-btn ${isBold ? 'active' : ''}" id="wbTextBoldBtn" title="Bold (B)"><b>B</b></button>
-          <button type="button" class="wb-tb-btn ${isItalic ? 'active' : ''}" id="wbTextItalicBtn" title="Italic (I)"><i>I</i></button>
-          <button type="button" class="wb-tb-btn ${isUnderline ? 'active' : ''}" id="wbTextUnderlineBtn" title="Underline (U)"><u>U</u></button>
-
-          <div class="wb-tb-sep"></div>
-
-          <!-- Text Color Quick Dots -->
-          <div class="wb-text-colors" title="Text Color">
-            ${['#7c5cff', '#ff5c8a', '#2ed3b7', '#ff9f43', '#4c8dff', '#ffffff', '#0f111a'].map(c => `
-              <div class="wb-tcol-dot ${s.color === c ? 'active' : ''}" data-tcol="${c}" style="background:${c};${c === '#ffffff' ? 'border:1px solid #aaa' : ''}"></div>
+          <div class="wb-text-colors" aria-label="Text color">
+            ${['#111827', '#ffffff', '#3b82f6', '#ef4444', '#22c55e', '#f59e0b'].map(c => `
+              <button type="button" class="wb-tcol-dot ${s.color === c ? 'active' : ''}" data-tcol="${c}" style="background:${c};${c === '#ffffff' ? 'border:1px solid rgba(148,163,184,0.55)' : ''}" aria-label="Color ${c}"></button>
             `).join('')}
           </div>
 
-          <div class="wb-tb-sep"></div>
-
-          <!-- Background / Highlight Selector -->
-          <div class="wb-text-bg-wrap" title="Text Background Highlight">
-            <span style="font-size:10.5px;font-weight:700;opacity:0.75">BG</span>
+          <div class="wb-text-bg-wrap" aria-label="Background highlight">
             ${[
-              ['', 'None (Transparent)', 'transparent'],
-              ['rgba(255, 234, 115, 0.5)', 'Soft Yellow', '#ffd700'],
-              ['rgba(124, 92, 255, 0.3)', 'Soft Purple', '#7c5cff'],
-              ['rgba(255, 92, 138, 0.3)', 'Soft Pink', '#ff5c8a'],
-              ['rgba(46, 211, 183, 0.3)', 'Soft Teal', '#2ed3b7'],
-              ['rgba(15, 18, 30, 0.88)', 'Dark Glass', '#111322'],
-              ['rgba(255, 255, 255, 0.95)', 'Clean White', '#ffffff']
+              ['', 'No background', 'transparent'],
+              ['rgba(254, 240, 138, 0.5)', 'Yellow', '#facc15'],
+              ['rgba(59, 130, 246, 0.25)', 'Blue', '#60a5fa'],
+              ['rgba(15, 18, 30, 0.88)', 'Dark', '#111827'],
+              ['rgba(255, 255, 255, 0.94)', 'Paper', '#ffffff']
             ].map(([bgVal, bgTitle, dotCol]) => `
-              <div class="wb-bg-dot ${currentBg === bgVal ? 'active' : ''}" data-tbg="${bgVal}" title="${bgTitle}" style="background:${dotCol};${dotCol === '#ffffff' || dotCol === 'transparent' ? 'border:1px solid #aaa' : ''}"></div>
+              <button type="button" class="wb-bg-dot ${currentBg === bgVal ? 'active' : ''}" data-tbg="${bgVal}" title="${bgTitle}" style="background:${dotCol};${dotCol === '#ffffff' || dotCol === 'transparent' ? 'border:1px solid rgba(148,163,184,0.55)' : ''}"></button>
             `).join('')}
           </div>
-        </div>
 
-        <div class="wb-text-studio-box" id="wbTextStudioBox" style="left:${textX}px;top:${textY}px;width:${textW}px;max-width:${maxBoxW}px">
-          <div class="wb-text-drag-grip" id="wbTextDragGrip" title="Drag to reposition text anywhere on the board">
-            <span class="wb-text-drag-label">⠿ Move</span>
-            <div class="wb-text-head-actions">
-              <button type="button" class="wb-head-act-btn discard" id="wbDiscardObjBtn" title="Delete text">✕</button>
-              <button type="button" class="wb-head-act-btn keep" id="wbKeepObjBtn" title="Done">✓ Done</button>
-            </div>
+          <div class="wb-fmt-seg wb-fmt-actions">
+            <button type="button" class="wb-tb-btn" id="wbDupTextBtn" title="Duplicate" aria-label="Duplicate">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+            <button type="button" class="wb-tb-btn danger" id="wbDiscardObjBtn" title="Delete" aria-label="Delete">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+            </button>
+            <button type="button" class="wb-tb-btn done" id="wbKeepObjBtn" title="Done" aria-label="Done">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </button>
           </div>
-          <textarea class="wb-inline-text-in" id="wbTextInput" spellcheck="false" placeholder="Type text…" style="width:100%;min-height:${textH}px;font-size:${currentFontSize}px;font-family:${currentFont};font-weight:${isBold ? '700' : '400'};font-style:${isItalic ? 'italic' : 'normal'};text-decoration:${isUnderline ? 'underline' : 'none'};color:${s.color || '#7c5cff'};background:${currentBg || 'transparent'}">${esc(s.text || '')}</textarea>
+        </div>`;
+
+      if (dockedTextBar) {
+        dockedTextBar.innerHTML = toolbarHtml;
+        dockedTextBar.classList.remove('hidden');
+      }
+
+      html += `
+        <div class="wb-text-studio-box ms-wb-textbox" id="wbTextStudioBox" style="left:${textX}px;top:${textY}px;width:${textW}px;max-width:${maxBoxW}px">
+          <div class="wb-ms-move-pill" id="wbTextDragGrip" title="Drag to move">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="6" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="18" r="1.2"/></svg>
+          </div>
+          <textarea class="wb-inline-text-in" id="wbTextInput" spellcheck="true" placeholder="Type here…" style="width:100%;min-height:${textH}px;font-size:${currentFontSize}px;font-family:${currentFont};font-weight:${isBold ? '600' : '400'};font-style:${isItalic ? 'italic' : 'normal'};text-decoration:${isUnderline ? 'underline' : 'none'};color:${s.color || '#111827'};background:${currentBg || 'transparent'}">${esc(s.text || '')}</textarea>
         </div>
       `;
     }
 
-    // 4 Corner Interactive Resize Handles on selected object (skip for text studio which has its own drag header & resize)
-    if (s.tool !== 'text') {
+    // 4 Corner Interactive Resize Handles on ALL selected objects (including Text, just like Microsoft Whiteboard!)
+    {
+      const rx = s.tool === 'text' ? Math.max(12, b.x) : b.x;
+      const ry = s.tool === 'text' ? Math.max(12, b.y) : b.y;
+      const rw = s.tool === 'text' ? Math.max(180, s.w || b.w || 220) : b.w;
+      const rh = s.tool === 'text' ? Math.max(48, b.h || 48) : b.h;
       html += `
-        <div class="wb-dom-resize-handle tl" data-wb-handle="tl" style="left:${b.x - 7}px;top:${b.y - 7}px" title="Drag to resize"></div>
-        <div class="wb-dom-resize-handle tr" data-wb-handle="tr" style="left:${b.x + b.w - 7}px;top:${b.y - 7}px" title="Drag to resize"></div>
-        <div class="wb-dom-resize-handle br" data-wb-handle="br" style="left:${b.x + b.w - 7}px;top:${b.y + b.h - 7}px" title="Drag to resize"></div>
-        <div class="wb-dom-resize-handle bl" data-wb-handle="bl" style="left:${b.x - 7}px;top:${b.y + b.h - 7}px" title="Drag to resize"></div>
+        <div class="wb-dom-resize-handle tl" data-wb-handle="tl" style="left:${rx - 7}px;top:${ry - 7}px" title="Drag to resize"></div>
+        <div class="wb-dom-resize-handle tr" data-wb-handle="tr" style="left:${rx + rw - 7}px;top:${ry - 7}px" title="Drag to resize"></div>
+        <div class="wb-dom-resize-handle br" data-wb-handle="br" style="left:${rx + rw - 7}px;top:${ry + rh - 7}px" title="Drag to resize"></div>
+        <div class="wb-dom-resize-handle bl" data-wb-handle="bl" style="left:${rx - 7}px;top:${ry + rh - 7}px" title="Drag to resize"></div>
       `;
     }
 
@@ -5268,12 +5296,15 @@ function renderWhiteboardTab(box) {
       };
     });
 
-    // Keep text input focused when tapping toolbar controls
-    const textTb = $('#wbTextToolbar', overlayLayer);
+    // Keep text input focused on desktop mouse clicks WITHOUT blocking horizontal touch-swiping on mobile!
+    const tbRoot = (isTextObj && dockedTextBar) ? dockedTextBar : overlayLayer;
+    const textTb = $('#wbTextToolbar', tbRoot);
     if (textTb) {
       textTb.onpointerdown = e => {
         e.stopPropagation();
-        if (!e.target.closest('select, input')) e.preventDefault();
+        if (e.pointerType === 'mouse' && !e.target.closest('select, input')) {
+          e.preventDefault();
+        }
       };
     }
 
@@ -5293,7 +5324,7 @@ function renderWhiteboardTab(box) {
     }
 
     // Action button listeners
-    const keepBtn = $('#wbKeepObjBtn', overlayLayer);
+    const keepBtn = $('#wbKeepObjBtn', tbRoot) || $('#wbKeepObjBtn', overlayLayer);
     if (keepBtn) {
       keepBtn.onclick = () => {
         const ti = $('#wbTextInput', overlayLayer);
@@ -5309,7 +5340,27 @@ function renderWhiteboardTab(box) {
       };
     }
 
-    const discardBtn = $('#wbDiscardObjBtn', overlayLayer);
+    const dupTextBtn = $('#wbDupTextBtn', tbRoot);
+    if (dupTextBtn) {
+      dupTextBtn.onclick = () => {
+        if (selectedIdx >= 0 && strokes[selectedIdx]) {
+          const ti = $('#wbTextInput', overlayLayer);
+          if (ti && strokes[selectedIdx].tool === 'text') strokes[selectedIdx].text = ti.value;
+          const copy = JSON.parse(JSON.stringify(strokes[selectedIdx]));
+          copy.pts = (copy.pts || []).map(ptItem => ({ x: ptItem.x + 28, y: ptItem.y + 28 }));
+          strokes.push(copy);
+          selectedIdx = strokes.length - 1;
+          redraw();
+          updateOverlay();
+          setTimeout(() => {
+            const nextTi = $('#wbTextInput', overlayLayer);
+            if (nextTi) nextTi.focus();
+          }, 20);
+        }
+      };
+    }
+
+    const discardBtn = $('#wbDiscardObjBtn', tbRoot) || $('#wbDiscardObjBtn', overlayLayer);
     if (discardBtn) {
       discardBtn.onclick = () => {
         if (selectedIdx >= 0) {
@@ -5433,11 +5484,11 @@ function renderWhiteboardTab(box) {
       const ti = $('#wbTextInput', overlayLayer);
       if (!ti) return;
       const fontSize = s.fontSize || Math.max(18, (s.size || 4) * 4);
-      const isBold = s.bold !== false;
+      const isBold = Boolean(s.bold);
       const isItalic = !!s.italic;
       const isUnderline = !!s.underline;
       const font = s.fontFamily || '"Plus Jakarta Sans", sans-serif';
-      const col = s.color || '#7c5cff';
+      const col = s.color || '#111827';
       const bg = s.bgColor || 'transparent';
 
       ti.style.fontFamily = font;
@@ -5449,16 +5500,16 @@ function renderWhiteboardTab(box) {
       ti.style.background = bg;
 
       // Update Toolbar Controls
-      $('#wbTextBoldBtn', overlayLayer)?.classList.toggle('active', isBold);
-      $('#wbTextItalicBtn', overlayLayer)?.classList.toggle('active', isItalic);
-      $('#wbTextUnderlineBtn', overlayLayer)?.classList.toggle('active', isUnderline);
-      const fontSelEl = $('#wbTextFontSelect', overlayLayer);
+      $('#wbTextBoldBtn', tbRoot)?.classList.toggle('active', isBold);
+      $('#wbTextItalicBtn', tbRoot)?.classList.toggle('active', isItalic);
+      $('#wbTextUnderlineBtn', tbRoot)?.classList.toggle('active', isUnderline);
+      const fontSelEl = $('#wbTextFontSelect', tbRoot);
       if (fontSelEl) fontSelEl.value = font;
-      const sizeInEl = $('#wbTextSizeIn', overlayLayer);
+      const sizeInEl = $('#wbTextSizeIn', tbRoot);
       if (sizeInEl && document.activeElement !== sizeInEl) sizeInEl.value = fontSize;
 
-      $$('[data-tcol]', overlayLayer).forEach(dot => dot.classList.toggle('active', dot.dataset.tcol === col));
-      $$('[data-tbg]', overlayLayer).forEach(dot => dot.classList.toggle('active', (dot.dataset.tbg || '') === (s.bgColor || '')));
+      $$('[data-tcol]', tbRoot).forEach(dot => dot.classList.toggle('active', dot.dataset.tcol === col));
+      $$('[data-tbg]', tbRoot).forEach(dot => dot.classList.toggle('active', (dot.dataset.tbg || '') === (s.bgColor || '')));
 
       syncTextareaSize(ti, s);
       redraw();
@@ -5487,7 +5538,7 @@ function renderWhiteboardTab(box) {
       };
     }
 
-    const fontSel = $('#wbTextFontSelect', overlayLayer);
+    const fontSel = $('#wbTextFontSelect', tbRoot);
     if (fontSel) {
       fontSel.onchange = () => {
         if (selectedIdx >= 0 && strokes[selectedIdx]) {
@@ -5497,8 +5548,8 @@ function renderWhiteboardTab(box) {
       };
     }
 
-    const sizeDec = $('#wbTextSizeDec', overlayLayer);
-    const sizeInc = $('#wbTextSizeInc', overlayLayer);
+    const sizeDec = $('#wbTextSizeDec', tbRoot);
+    const sizeInc = $('#wbTextSizeInc', tbRoot);
     if (sizeDec && sizeInc) {
       sizeDec.onclick = () => {
         if (selectedIdx >= 0 && strokes[selectedIdx]) {
@@ -5518,7 +5569,7 @@ function renderWhiteboardTab(box) {
       };
     }
 
-    const sizeIn = $('#wbTextSizeIn', overlayLayer);
+    const sizeIn = $('#wbTextSizeIn', tbRoot);
     if (sizeIn) {
       sizeIn.oninput = () => {
         if (selectedIdx >= 0 && strokes[selectedIdx]) {
@@ -5530,17 +5581,17 @@ function renderWhiteboardTab(box) {
       };
     }
 
-    const boldBtn = $('#wbTextBoldBtn', overlayLayer);
+    const boldBtn = $('#wbTextBoldBtn', tbRoot);
     if (boldBtn) {
       boldBtn.onclick = () => {
         if (selectedIdx >= 0 && strokes[selectedIdx]) {
-          strokes[selectedIdx].bold = strokes[selectedIdx].bold === false ? true : false;
+          strokes[selectedIdx].bold = !Boolean(strokes[selectedIdx].bold);
           applyLiveTextFormatting(strokes[selectedIdx]);
         }
       };
     }
 
-    const italicBtn = $('#wbTextItalicBtn', overlayLayer);
+    const italicBtn = $('#wbTextItalicBtn', tbRoot);
     if (italicBtn) {
       italicBtn.onclick = () => {
         if (selectedIdx >= 0 && strokes[selectedIdx]) {
@@ -5550,7 +5601,7 @@ function renderWhiteboardTab(box) {
       };
     }
 
-    const underlineBtn = $('#wbTextUnderlineBtn', overlayLayer);
+    const underlineBtn = $('#wbTextUnderlineBtn', tbRoot);
     if (underlineBtn) {
       underlineBtn.onclick = () => {
         if (selectedIdx >= 0 && strokes[selectedIdx]) {
@@ -5560,7 +5611,7 @@ function renderWhiteboardTab(box) {
       };
     }
 
-    $$('[data-tcol]', overlayLayer).forEach(dot => {
+    $$('[data-tcol]', tbRoot).forEach(dot => {
       dot.onclick = () => {
         if (selectedIdx >= 0 && strokes[selectedIdx]) {
           strokes[selectedIdx].color = dot.dataset.tcol;
@@ -5569,7 +5620,7 @@ function renderWhiteboardTab(box) {
       };
     });
 
-    $$('[data-tbg]', overlayLayer).forEach(dot => {
+    $$('[data-tbg]', tbRoot).forEach(dot => {
       dot.onclick = () => {
         if (selectedIdx >= 0 && strokes[selectedIdx]) {
           strokes[selectedIdx].bgColor = dot.dataset.tbg;
@@ -5753,23 +5804,23 @@ function renderWhiteboardTab(box) {
       }
 
       const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-      const defaultTextColor = isLight && (color === '#ffffff' || color === '#111322') ? '#0f111a' : (color === '#111322' ? '#ffffff' : color);
-      const minTopY = viewW < 600 ? 64 : 62;
-      const clampX = Math.max(10, Math.min(Math.max(10, viewW - 178), p.x));
-      const clampY = Math.max(minTopY, Math.min(Math.max(minTopY, viewH - 120), p.y));
+      const defaultTextColor = isLight && (color === '#ffffff' || color === '#111322') ? '#111827' : (color === '#111322' ? '#ffffff' : color);
+      const dropX = Math.max(12, p.x);
+      const dropY = Math.max(12, p.y);
       strokes.push({
         tool: 'text',
         _topLeftCoords: true,
         color: defaultTextColor,
-        fontSize: Math.max(20, size * 5),
+        fontSize: Math.max(22, size * 5),
         size,
+        w: 220,
         fontFamily: '"Plus Jakarta Sans", sans-serif',
-        bold: true,
+        bold: false,
         italic: false,
         underline: false,
         bgColor: '',
         text: '',
-        pts: [{ x: clampX, y: clampY }]
+        pts: [{ x: dropX, y: dropY }]
       });
       selectedIdx = strokes.length - 1;
       tool = 'select';

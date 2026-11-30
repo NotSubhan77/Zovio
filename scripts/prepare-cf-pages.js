@@ -18,9 +18,9 @@ function copyFiltered(src, dest) {
     const destPath = path.join(dest, entry.name);
     const rel = path.relative(SRC_PUBLIC, srcPath).replace(/\\/g, '/');
 
-    // Exclude >25 MiB installers (Cloudflare Pages 25 MiB per-file limit)
-    if (/^downloads\/.*\.(exe|apk|dmg|AppImage|msi)$/i.test(rel)) {
-      console.log('Skipping large binary for CF Pages:', rel);
+    // Exclude >24 MiB installers (Cloudflare Pages 25 MiB per-file limit — Zovio.apk ~17 MB is included!)
+    if (!entry.isDirectory() && fs.statSync(srcPath).size > 24 * 1024 * 1024) {
+      console.log('Skipping >24 MiB binary for CF Pages:', rel);
       continue;
     }
     if (entry.name === '.assetsignore') continue;

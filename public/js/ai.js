@@ -16,27 +16,20 @@
   }
 
   function getConfig() {
-    const rawKey = (localStorage.getItem(LS_KEY) || '').trim();
+    try { localStorage.removeItem(LS_KEY); } catch {}
     return {
-      key: isNonGeminiKey(rawKey) ? '' : rawKey,
+      key: '',
       provider: 'gemini'
     };
   }
 
-  function setConfig({ key }) {
-    if (typeof key === 'string') {
-      const clean = key.trim();
-      if (clean && !isNonGeminiKey(clean)) localStorage.setItem(LS_KEY, clean);
-      else localStorage.removeItem(LS_KEY);
-    }
+  function setConfig() {
+    try { localStorage.removeItem(LS_KEY); } catch {}
     localStorage.setItem(LS_PROVIDER, 'gemini');
   }
 
   function getAiHeaders() {
-    const cfg = getConfig();
-    const h = { 'x-zovio-ai-provider': 'gemini' };
-    if (cfg.key) h['x-zovio-ai-key'] = cfg.key;
-    return h;
+    return { 'x-zovio-ai-provider': 'gemini' };
   }
 
   async function aiRequest(endpoint, body = null, method = 'POST') {
@@ -440,12 +433,24 @@
     return parts.join('') || '<p></p>';
   }
 
+  function stripDraftReplyWrapper(raw) {
+    let s = cleanPlainMath(raw || '').trim();
+    s = s.replace(/^(?:#{1,4}\s*)?(?:\*{1,2})?(?:here(?:'s| is)\s+(?:a\s+|your\s+)?(?:friendly|natural|polished|quick|short|suggested|drafted|rewritten|revised|direct)?\s*(?:draft(?:ed)?\s+)?(?:reply|response|message)|drafted\s+reply|suggested\s+reply|reply\s+draft)(?:\*{1,2})?\s*[:\-—]*\s*\n*/i, '').trim();
+    if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+      const inner = s.slice(1, -1).trim();
+      if (inner && !inner.includes(s[0])) s = inner;
+    }
+    return s;
+  }
+
   function summaryToPlainText(data) {
-    if (data?.isDraft && data.answer && (!data.sections || !data.sections.length)) {
-      return cleanPlainMath(data.answer).trim();
+    const titleLower = String(data?.title || '').trim().toLowerCase();
+    const isReplyLike = Boolean(data?.isDraft) || /^(drafted reply|suggested reply|reply draft|zovio ai|zovio ai result|)$/.test(titleLower);
+    if (isReplyLike && data?.answer && (!data.sections || !data.sections.length)) {
+      return stripDraftReplyWrapper(data.answer);
     }
     const out = [];
-    if (data.title) out.push(`# ${cleanPlainMath(data.title)}`);
+    if (data.title && !isReplyLike) out.push(`# ${cleanPlainMath(data.title)}`);
     if (data.sourceUrl) out.push(`Source: ${data.sourceUrl}`);
     if (data.tldr) out.push(`\nOverview:\n${cleanPlainMath(data.tldr)}`);
     if (Array.isArray(data.sections)) {
@@ -2270,14 +2275,14 @@
         <div class="zai-limit-hero">
           <span class="zai-cal-ico">${icon('sparkle')}</span>
           <div style="flex:1;min-width:0">
-            <strong>Upgrade Plan or Connect Your Gemini Key</strong>
+            <strong>Upgrade Your Zovio AI Plan</strong>
             <div class="xs muted" style="margin-top:2px;line-height:1.45">${esc(message || 'You have used your Zovio AI request allowance for this period.')}</div>
           </div>
         </div>
 
         <div class="zai-quota-box">
           <div class="row between xs" style="margin-bottom:4px">
-            <span>Daily Allowance (${esc(q.planName || 'Starter')})</span>
+            <span>Daily Allowance (${esc(q.planName || 'Free')})</span>
             <strong>${dailyUsed} / ${dailyLimit}</strong>
           </div>
           <div class="zai-quota-bar"><div class="zai-quota-fill over" style="width:${Math.min(100, Math.round((dailyUsed / dailyLimit) * 100))}%"></div></div>
@@ -2287,34 +2292,16 @@
           </div>
         </div>
 
-        <div class="zai-limit-key-box col gap-xs">
-          <strong style="font-size:13px">Option 1 — Paste Your Own Free Gemini API Key (Unlimited)</strong>
-          <div class="muted xs">Generate a free key at Google AI Studio — Zovio never charges your quota when using your own key.</div>
-          <div class="zai-key-input-row">
-            <input id="zaiQuickKeyIn" type="password" placeholder="Paste your Gemini key (AIza...)" autocomplete="off">
-            <button type="button" class="btn primary sm" id="zaiQuickSaveKeyBtn">Save Key</button>
-          </div>
-          <a class="xs" style="color:#a78bfa;font-weight:700;align-self:flex-start" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get a free Gemini key on Google AI Studio ↗</a>
-        </div>
-
         <div class="zai-limit-upgrade-box">
           <div style="flex:1;min-width:0">
-            <strong style="font-size:13px">Option 2 — Increase Your Zovio AI Limit</strong>
-            <div class="xs muted">Upgrade to AI Plus (150/day) or AI Pro (600/day) with zero API setup.</div>
+            <strong style="font-size:13px">Increase Your Zovio AI Limit</strong>
+            <div class="xs muted">Upgrade to AI Plus (150/day) or AI Pro (600/day) for uninterrupted Gemini 3.8 Flash access.</div>
           </div>
           <button type="button" class="btn primary sm" id="zaiLimitUpgradeBtn">View AI Plans</button>
         </div>
       </div>
     `, mbox => {
       hydrateIcons(mbox);
-      mbox.querySelector('#zaiQuickSaveKeyBtn').onclick = () => {
-        const val = mbox.querySelector('#zaiQuickKeyIn').value.trim();
-        if (!val) return toast('Paste a Gemini API key starting with AIza...', 'warn');
-        if (isNonGeminiKey(val)) return toast('Only Google Gemini keys (starting with AIza...) are supported.', 'err');
-        setConfig({ key: val });
-        closeModal();
-        toast('Personal Gemini API key saved! Unlimited AI unlocked — retry your request.', 'ok');
-      };
       mbox.querySelector('#zaiLimitUpgradeBtn').onclick = () => {
         closeModal();
         window.openZovioAiSettings?.();

@@ -3,6 +3,8 @@
    ========================================================================== */
 
 const ICONS = {
+  arrowLeft: '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
+  paperclip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
   chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>',
   status: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2a10 10 0 0 1 9.54 7"/><path d="M21.54 15A10 10 0 0 1 12 22"/><path d="M2.46 15A10 10 0 0 1 2.46 9"/><path d="M12 22a10 10 0 0 1-9.54-7"/></svg>',
   flame: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>',
@@ -329,13 +331,13 @@ const SoundFX = {
     if (type === 'receive' && (window.__zovioDndActive || window.__zovioRingerMuted || window.__zovioDndOrMuted)) return true;
     return false;
   },
-  play(type = 'send') {
-    if (this._isBlocked(type)) return;
+  play(type = 'send', forcePreview = false) {
+    if (!forcePreview && this._isBlocked(type)) return;
     try {
       this.init();
       if (!this.ctx) return;
       const runSound = () => {
-        if (this._isBlocked(type)) return;
+        if (!forcePreview && this._isBlocked(type)) return;
         this._emit(type);
       };
       if (this.ctx.state === 'suspended') {
@@ -509,7 +511,7 @@ async function toggleBlockUser(userId, forceBlock) {
     }
     const u = S.users.get(userId);
     SoundFX.play(res.isBlocked ? 'block' : 'save');
-    toast(res.isBlocked ? `🚫 Blocked ${u?.name || 'user'}` : `🔓 Unblocked ${u?.name || 'user'}`);
+    toast(res.isBlocked ? `Blocked ${u?.name || 'user'}` : `Unblocked ${u?.name || 'user'}`);
     loadStatuses();
     if (S.activeChatId) {
       const savedScroll = $('#msgsScroll')?.scrollTop;
@@ -706,12 +708,12 @@ function fmtBytes(n) {
 }
 function toast(msg, kind = 'info') {
   const el = document.createElement('div');
-  el.className = 'toast';
+  el.className = `toast ${kind === 'err' ? 'is-err' : (kind === 'ok' ? 'is-ok' : '')}`;
   const cleanMsg = String(msg || '').replace(/^[✨⚠️✅🔥\s]+/, '').trim();
-  const icon = kind === 'err' ? '⚠️' : '✨';
-  el.innerHTML = `${icon} <span>${esc(cleanMsg || msg)}</span>`;
+  const toastSvg = kind === 'err' ? icon('alert') : (kind === 'ok' ? icon('check') : icon('info'));
+  el.innerHTML = `<span class="toast-ico">${toastSvg}</span><span class="toast-msg">${esc(cleanMsg || msg)}</span>`;
   $('#toastRoot').appendChild(el);
-  setTimeout(() => el.remove(), 3800);
+  setTimeout(() => el.remove(), 3600);
 }
 window._modalCleanupHooks = [];
 function onModalClose(fn) {
@@ -1540,10 +1542,10 @@ function showSecurityEmailLinkModal({ email, purpose, title, subtitle, onVerifie
       }
     };
 
-    const modalTitle = title || '✉️ Verify Your Gmail Address';
+    const modalTitle = title || 'Verify Your Gmail Address';
     showModal(modalTitle, `
       <div class="col gap-m" style="max-width:440px;text-align:center;padding:12px 6px;">
-        <div style="font-size:46px;line-height:1;margin-bottom:6px;">${danger ? '⚠️' : '📬'}</div>
+        <div class="modal-hero-svg" style="display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:14px;background:var(--surface-2);border:1px solid var(--border-subtle);margin:0 auto 10px;">${icon(danger ? 'alert' : 'mail')}</div>
         <h3 style="margin:0;font-size:18px;font-weight:700;">Check Your Gmail Inbox</h3>
         <p class="muted" style="line-height:1.55;font-size:13.5px;margin:4px 0 12px 0;">
           ${subtitle || `A verification link has been dispatched to <b>${esc(email)}</b>. Open your Gmail and click the link to confirm.`}
@@ -1600,7 +1602,7 @@ function showSecurityEmailLinkModal({ email, purpose, title, subtitle, onVerifie
           if (res.code) {
             const fallbackBadge = $('#secVerifyFallbackInfo', box);
             if (fallbackBadge) {
-              fallbackBadge.innerHTML = `💡 <b>Direct confirmation:</b> Code <code style="color:#a8c7fa;font-size:14px;letter-spacing:2px;font-weight:700">${res.code}</code> (<a href="${res.verifyUrl}" target="_blank" style="color:#f59e0b;font-weight:700;text-decoration:underline">click to confirm now</a>)`;
+              fallbackBadge.innerHTML = `${icon('info')} <b>Direct confirmation:</b> Code <code style="color:#a8c7fa;font-size:14px;letter-spacing:2px;font-weight:700">${res.code}</code> (<a href="${res.verifyUrl}" target="_blank" style="color:#f59e0b;font-weight:700;text-decoration:underline">click to confirm now</a>)`;
               fallbackBadge.style.display = 'block';
             }
           }
@@ -1625,7 +1627,7 @@ function showSecurityEmailLinkModal({ email, purpose, title, subtitle, onVerifie
           banner.style.color = '#4ade80';
         }
         if (spinner) spinner.style.display = 'none';
-        if (statusText) statusText.innerHTML = '✅ Gmail verified successfully! Proceeding…';
+        if (statusText) statusText.innerHTML = `${icon('check')} Gmail verified. Proceeding…`;
         toast('Gmail verified successfully!');
         setTimeout(async () => {
           closeModal();
@@ -1708,7 +1710,7 @@ function showSecurityEmailLinkModal({ email, purpose, title, subtitle, onVerifie
           resendBtn.disabled = true;
           resendBtn.innerHTML = `<span class="spinner" style="width:12px;height:12px;border-width:2px;display:inline-block"></span> Sending…`;
           await dispatchLink();
-          toast(`✉️ New verification link dispatched to ${email}!`);
+          toast(`New verification link sent to ${email}`);
           setTimeout(() => {
             resendBtn.disabled = false;
             resendBtn.innerHTML = `${icon('mail')} <span>Resend Link</span>`;
@@ -1917,7 +1919,7 @@ async function loginWithGoogleFirebase() {
       const isNonProdOrLegacy = /^(localhost|127\.0\.0\.1|zovio\.up\.railway\.app)$/i.test(window.location.hostname);
       const authOrigin = (/^https?:/i.test(window.location.origin) && !isNonProdOrLegacy)
         ? window.location.origin
-        : (window.ZOVIO_PUBLIC_ORIGIN || 'https://zovio-e4n.pages.dev');
+        : (window.ZOVIO_PUBLIC_ORIGIN || 'https://zovioo.pages.dev');
       openZovioExternal(`${authOrigin}/desktop-auth.html?session=${authSessionId}`);
     };
 
@@ -2070,7 +2072,7 @@ async function completeEmailSignup({ name, email, password, fbUser, verification
 function openForgotPasswordModal() {
   showModal('Reset Your Password', `
     <div class="col gap-m" style="max-width:440px" id="forgotPwModalBody">
-      <div style="font-size:36px;text-align:center;margin-bottom:2px">🔑</div>
+      <div style="display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border-subtle);margin:0 auto 6px">${icon('key')}</div>
       <p class="muted xs" style="line-height:1.55;text-align:center;">
         Enter your registered Gmail address. Google Firebase will dispatch an official password reset link directly to your inbox.
       </p>
@@ -2094,7 +2096,7 @@ function openForgotPasswordModal() {
         await initFirebaseClient();
         if (window.firebase?.auth && firebaseApp) {
           await firebase.auth().sendPasswordResetEmail(email);
-          toast(`✉️ Password reset link sent to ${email} from Google Firebase! Check your inbox.`);
+          toast(`Password reset link sent to ${email}. Check your inbox.`);
           closeModal();
         } else {
           toast('Firebase Auth is not initialized yet', 'err');
@@ -2357,7 +2359,7 @@ function openUsernameSetupModal() {
         renderMe();
         closeModal();
         SoundFX.play('friend');
-        toast(`✨ Custom handle @${chosenHandle} confirmed! Friends can now find you.`, 'ok');
+        toast(`Handle @${chosenHandle} saved`, 'ok');
       } catch (err) {
         toast(err.message || 'Failed to update username', 'err');
         saveBtn.disabled = false;
@@ -2595,7 +2597,7 @@ async function showDesktopNotification(title, opts = {}) {
     const isLockedChatTarget = Boolean(opts.chatId && (S.user?.lockedChats || []).includes(opts.chatId));
     const hidePreview = (prefs.notifyPreview === false || isLockedChatTarget) && !opts.forceTest;
     const finalTitle = hidePreview ? 'Zovio — New Encrypted Activity' : title;
-    const finalBody = hidePreview ? '🔒 Open Zovio to view encrypted content' : (opts.body || '');
+    const finalBody = hidePreview ? 'Open Zovio to view encrypted message' : (opts.body || '');
     const isSilent = prefs.winSound === false || Boolean(opts.silent);
     const allowQuickReply = prefs.notifyQuickReply !== false && Boolean(opts.chatId) && !hidePreview;
 
@@ -3120,7 +3122,7 @@ function connectWS() {
           }
           if (prevHash && prevHash !== msg.buildHash) {
             showInAppUpdatePrompt({
-              version: msg.version || '1.1.24',
+              version: msg.version || '1.1.32',
               buildHash: msg.buildHash,
               downloadUrl: window.location.origin + '/download/Zovio_Setup.exe?v=' + msg.buildHash
             });
@@ -3147,9 +3149,15 @@ function connectWS() {
         }
         break;
       }
-      case 'device:unlinked':
+      case 'device:unlinked': {
+        const myLinkedId = localStorage.getItem('zovio.linkedDeviceId') || '';
+        const isPrimaryMobile = Boolean(window.Capacitor || window.ZovioAndroid || /ZovioAndroid|Capacitor/i.test(navigator.userAgent || '')) && !myLinkedId;
+        if (isPrimaryMobile) break;
+        if (!myLinkedId) break;
+        if (msg.deviceId && msg.deviceId !== myLinkedId) break;
         handleDeviceUnlinked(true);
         break;
+      }
       case 'devices:online':
         window.ZovioLanSync?.onDevicesOnline?.(msg);
         break;
@@ -3563,11 +3571,11 @@ function switchView(view) {
           empty.dataset.mode = nextEmptyMode;
           empty.innerHTML = isFire ? `
             <div class="empty-art"><i data-icon="flame"></i></div>
-            <h3>Welcome to ZovioCasts 🔥</h3>
+            <h3>ZovioCasts</h3>
             <p>Explore public channels, follow broadcast feeds, or launch your own ZovioCast.</p>
           ` : `
             <div class="empty-art"><i data-icon="chat"></i></div>
-            <h3>Welcome to ZovioChats 💬</h3>
+            <h3>ZovioChats</h3>
             <p>Pick a conversation, snap a live camera photo, or start a new encrypted chat.</p>
           `;
           hydrateIcons(empty);
@@ -3619,7 +3627,7 @@ const SETTINGS_FEATURE_INDEX = [
   { id: 'wifisync', title: 'Same-WiFi Phone ↔ PC Sync', desc: 'Automatically transfer local chats & media from phone to PC on same Wi-Fi', tab: 'devices', selector: '#lanSyncCard', keywords: 'wifi network sync transfer phone pc localdb peer' },
   { id: 'linkqr', title: 'Linked Devices & QR Scanner', desc: 'Scan a PC QR code from your phone or manage active desktop sessions', tab: 'devices', selector: '#linkedDevicesList', keywords: 'qr code link device desktop phone session unlink' },
   { id: 'ai', title: 'Zovio AI Usage, Plans & Gemini Key', desc: 'View your AI usage limit, upgrade your plan, or paste your own Gemini API key', tab: 'ai', selector: '#zovioAiSettingsCard', keywords: 'ai zovio gemini limit quota upgrade plan summarize pdf calendar api key' },
-  { id: 'update', title: 'Check for Updates (v1.1.24)', desc: 'Check if a newer Zovio version is ready and install in-app', tab: 'updates', selector: '#settingsUpdateCard', keywords: 'update version upgrade release install patch' },
+  { id: 'update', title: 'Check for Updates (v1.1.32)', desc: 'Check if a newer Zovio version is ready and install in-app', tab: 'updates', selector: '#settingsUpdateCard', keywords: 'update version upgrade release install patch' },
   { id: 'startup', title: 'Launch on Windows Startup', desc: 'Start Zovio automatically when Windows boots', tab: 'updates', selector: '#openAtLoginCheckbox', keywords: 'windows startup boot tray auto launch', desktopOnly: true },
   { id: 'winshare', title: 'Windows 11 Share & Context Menu', desc: 'Share files & links from Windows Share List or Explorer right-click', tab: 'updates', selector: '#winShareCard', keywords: 'windows share sendto context menu explorer file sharetarget', desktopOnly: true },
   { id: 'delete', title: 'Sign Out & Delete Account', desc: 'Sign out on this device or permanently delete your Zovio account', tab: 'account', selector: '#triggerDeleteModalBtn', keywords: 'delete remove account danger zone signout logout' }
@@ -3765,7 +3773,7 @@ async function renderProfileView(tab = currentSettingsTab) {
       return 'Usage limit, upgrade plans & Gemini key';
     }
     if (cat.id === 'updates') {
-      const v = localStorage.getItem('fireupp.installedVersion') || '1.1.24';
+      const v = localStorage.getItem('fireupp.installedVersion') || '1.1.32';
       return `Version v${v} · Auto-updates & startup`;
     }
     return cat.desc;
@@ -3777,7 +3785,7 @@ async function renderProfileView(tab = currentSettingsTab) {
       return `<span class="pill xs">Protected</span>`;
     }
     if (cat.id === 'chats' && (lockedCount > 0 || hiddenCount > 0)) {
-      return `<span class="pill xs">${lockedCount + hiddenCount} 🔒</span>`;
+      return `<span class="pill xs inline-ico-pill">${icon('lock')} <span>${lockedCount + hiddenCount}</span></span>`;
     }
     return '';
   };
@@ -4130,7 +4138,7 @@ async function renderProfileView(tab = currentSettingsTab) {
                 <span id="usernameCheckStatus" class="username-inline-badge"></span>
               </div>
               ${usernameLocked
-                ? `<span class="xs" style="color:#ff9800">🔒 Changed recently. Can change again in ${usernameDaysLeft} day(s).</span>`
+                ? `<span class="xs inline-ico-pill" style="color:#f59e0b">${icon('lock')} <span>Changed recently. Can change again in ${usernameDaysLeft} day(s).</span>`
                 : `<span class="xs muted">Allowed: letters, numbers, underscores. Unique handle.</span>`
               }
             </label>
@@ -4431,14 +4439,14 @@ async function renderProfileView(tab = currentSettingsTab) {
             </label>
 
             <div class="sound-preview-strip">
-              <span class="muted xs" style="font-weight:700">🔊 Test Acoustic Sound Effects:</span>
+              <span class="muted xs inline-ico-pill" style="font-weight:600">${icon('volume')} <span>Test Sound Effects</span></span>
               <div class="row gap-xs wrap">
-                <button type="button" class="btn ghost sm" data-testsound="send">📤 Send</button>
-                <button type="button" class="btn ghost sm" data-testsound="receive">📥 Receive</button>
-                <button type="button" class="btn ghost sm" data-testsound="react">😍 Reaction</button>
+                <button type="button" class="btn ghost sm" data-testsound="send">${icon('send')} <span>Send</span></button>
+                <button type="button" class="btn ghost sm" data-testsound="receive">${icon('download')} <span>Receive</span></button>
+                <button type="button" class="btn ghost sm" data-testsound="react">${icon('smile')} <span>Reaction</span></button>
                 <button type="button" class="btn ghost sm" data-testsound="friend">Save Contact</button>
-                <button type="button" class="btn ghost sm" data-testsound="shutter">📸 Shutter</button>
-                <button type="button" class="btn ghost sm" data-testsound="delete">🗑️ Delete/Block</button>
+                <button type="button" class="btn ghost sm" data-testsound="shutter">${icon('shutter')} <span>Shutter</span></button>
+                <button type="button" class="btn ghost sm" data-testsound="delete">${icon('trash')} <span>Delete</span></button>
               </div>
             </div>
 
@@ -4501,7 +4509,7 @@ async function renderProfileView(tab = currentSettingsTab) {
       };
     }
 
-    $('[data-bgpreset]', mainArea).forEach(btn => {
+    $$('[data-bgpreset]', mainArea).forEach(btn => {
       btn.onclick = () => {
         const key = btn.dataset.bgpreset;
         const info = CHAT_BG_PRESETS[key];
@@ -4513,7 +4521,7 @@ async function renderProfileView(tab = currentSettingsTab) {
         if (!S.user.preferences) S.user.preferences = {};
         S.user.preferences.chatBgPreset = key;
         S.user.prefs = S.user.preferences;
-        $('[data-bgpreset]', mainArea).forEach(b => b.classList.toggle('active', b === btn));
+        $$('[data-bgpreset]', mainArea).forEach(b => b.classList.toggle('active', b === btn));
         SoundFX.play('toggle');
         savePrefsToServer();
       };
@@ -4533,7 +4541,7 @@ async function renderProfileView(tab = currentSettingsTab) {
     $$('[data-testsound]', mainArea).forEach(btn => {
       btn.onclick = (e) => {
         e.stopPropagation();
-        SoundFX.play(btn.dataset.testsound);
+        SoundFX.play(btn.dataset.testsound, true);
       };
     });
 
@@ -4898,13 +4906,13 @@ async function renderProfileView(tab = currentSettingsTab) {
             senderName: 'Alex'
           },
           event: {
-            title: '📅 Upcoming Event: Team Sync',
+            title: 'Upcoming Event: Team Sync',
             body: 'Starts in 15 mins · Calendar Reminder',
             tag: `test-event-${Date.now()}`,
             senderName: 'Zovio Calendar'
           },
           task: {
-            title: '✅ Task Due Today: Finalize Project Deck',
+            title: 'Task Due Today: Finalize Project Deck',
             body: 'High Priority · ZovioSpace Tasks',
             tag: `test-task-${Date.now()}`,
             senderName: 'Zovio Tasks'
@@ -5866,7 +5874,7 @@ async function renderProfileView(tab = currentSettingsTab) {
             </div>
           ` : `
             <div class="row between align-center wrap gap-s" style="padding:10px 12px;border-radius:12px;background:var(--bg-2);border:1px solid var(--border)">
-              <span class="muted xs">🔒 ${hiddenIds.length} hidden ${hiddenIds.length === 1 ? 'conversation is' : 'conversations are'} protected. Verify PIN to manage them here.</span>
+              <span class="muted xs inline-ico-pill">${icon('lock')} <span>${hiddenIds.length} hidden ${hiddenIds.length === 1 ? 'conversation is' : 'conversations are'} protected. Verify PIN to manage them here.</span>
               <button type="button" class="btn ghost sm" id="revealHiddenInlineBtn">Verify PIN</button>
             </div>
           `)}
@@ -6206,7 +6214,7 @@ async function renderProfileView(tab = currentSettingsTab) {
       }
       const url = err.activationUrl || 'https://console.cloud.google.com/apis/library/drive.googleapis.com';
       gdriveHelpBox.innerHTML = `
-        <div style="font-weight:700;margin-bottom:4px;">⚠️ Google Drive API is not enabled on your Google Cloud project yet</div>
+        <div class="inline-ico-pill" style="font-weight:600;margin-bottom:4px;">${icon('alert')} <span>Google Drive API is not enabled</span> on your Google Cloud project yet</div>
         <div style="opacity:.92;margin-bottom:8px;">Open Google Cloud Console, click <strong>Enable</strong> on <em>Google Drive API</em>, wait ~1 minute, then click <strong>Back Up Now</strong> again.</div>
         <button type="button" class="btn sm primary" id="openGdriveEnableUrlBtn">Enable Google Drive API →</button>
       `;
@@ -6322,27 +6330,6 @@ async function renderProfileView(tab = currentSettingsTab) {
           <div id="zaiQuotaMeterWrap" style="margin-top:14px"></div>
         </div>
 
-        <div class="prof-card glass-panel zai-settings-card" style="margin-top:14px">
-          <div class="prof-card-head" style="margin:0 0 6px">
-            <i data-icon="key"></i>
-            <h4>Your Personal Gemini API Key (Unlimited)</h4>
-          </div>
-          <p class="muted xs" style="line-height:1.5;margin:4px 0 12px">
-            Paste your own Google Gemini API key (<code>AIza...</code>) stored privately on this device. While active, Zovio AI bypasses server limits completely using your own Google AI Studio quota.
-          </p>
-          <div class="col gap-s">
-            <div class="zai-key-input-wrap">
-              <input id="zaiApiKeyIn" type="password" value="${esc(cfg.key)}" placeholder="Paste your Google Gemini API key (AIza...)" autocomplete="off">
-              <button type="button" class="zai-eye-icon-btn" id="zaiToggleKeyVisBtn" title="Show/Hide Key" aria-label="Show or hide API key" aria-pressed="false">${icon('eye')}</button>
-            </div>
-            <div class="zai-key-btn-row">
-              <button type="button" class="btn primary sm" id="zaiSaveCfgBtn">${icon('check')} <span>Save Gemini Key</span></button>
-              <button type="button" class="btn ghost sm" id="zaiClearCfgBtn">Clear Key</button>
-              <a class="btn ghost sm zai-free-key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer"><span>Get Free Key</span> ${icon('link')}</a>
-            </div>
-          </div>
-        </div>
-
         <div class="prof-card glass-panel zai-settings-card" id="zaiPlansSection" style="margin-top:14px">
           <div class="row between align-center wrap gap-s" style="margin-bottom:6px">
             <div class="prof-card-head" style="margin:0">
@@ -6352,7 +6339,7 @@ async function renderProfileView(tab = currentSettingsTab) {
             <span class="muted xs" id="zaiGatewayNote"></span>
           </div>
           <p class="muted xs" style="line-height:1.5;margin:4px 0 12px">
-            Don't want to manage an API key? Upgrade your monthly Zovio AI allowance below and use Gemini seamlessly across Chats, Notes &amp; Smart Calendar.
+            Upgrade your monthly Zovio AI allowance below and use Google Gemini across Chats, Notes &amp; Smart Calendar.
           </p>
           <div class="zai-plans-grid" id="zaiPlansGrid">
             <div class="muted xs" style="padding:12px">Loading AI plans…</div>
@@ -6361,18 +6348,6 @@ async function renderProfileView(tab = currentSettingsTab) {
       </div>
     `;
     hydrateIcons(mainArea);
-
-    const keyInput = $('#zaiApiKeyIn', mainArea);
-    const toggleBtn = $('#zaiToggleKeyVisBtn', mainArea);
-    if (toggleBtn && keyInput) {
-      toggleBtn.onclick = () => {
-        const hidden = keyInput.type === 'password';
-        keyInput.type = hidden ? 'text' : 'password';
-        toggleBtn.innerHTML = icon(hidden ? 'eyeOff' : 'eye');
-        hydrateIcons(toggleBtn);
-        toggleBtn.setAttribute('aria-pressed', String(hidden));
-      };
-    }
 
     const fmtResetIn = ts => {
       const diff = Math.max(0, Number(ts || 0) - Date.now());
@@ -6394,43 +6369,32 @@ async function renderProfileView(tab = currentSettingsTab) {
         const active = res.availableProviders || [];
 
         if (pill) {
-          if (res.usingUserKey) {
-            pill.className = 'pill xs green';
-            pill.textContent = 'Unlimited · Personal Key';
-          } else if (active.length) {
+          if (active.length || res.configured) {
             pill.className = quota.limitReached ? 'pill xs red' : 'pill xs green';
-            pill.textContent = quota.limitReached ? 'Limit Reached' : `Gemini Ready · ${quota.planName || 'Starter'}`;
+            pill.textContent = quota.limitReached ? 'Limit Reached' : `Gemini Ready · ${quota.planName || 'Free'}`;
           } else {
             pill.className = 'pill xs amber';
-            pill.textContent = 'Gemini Key Needed';
+            pill.textContent = 'Unavailable';
           }
         }
 
         if (sub) {
-          sub.textContent = res.usingUserKey
-            ? 'Using your personal Google Gemini API key — unlimited requests on your own quota.'
-            : (res.hasServerKey
-              ? `Using shared Zovio Gemini server (${quota.planName || 'Starter'} · ${quota.dailyRemaining ?? 0} requests left today).`
-              : 'Offline date/link extractor works now; add your free Gemini key below to enable full AI.');
+          sub.textContent = res.hasServerKey || res.configured
+            ? `Powered by Zovio Gemini (${quota.planName || 'Free'} · ${quota.dailyRemaining ?? 0} requests left today).`
+            : 'Zovio AI server is currently unavailable.';
         }
 
         if (meterEl) {
           const dUsed = Number(quota.dailyUsed || 0);
-          const dLim = Math.max(1, Number(quota.dailyLimit || 15));
+          const dLim = Math.max(1, Number(quota.dailyLimit || 5));
           const mUsed = Number(quota.monthlyUsed || 0);
-          const mLim = Math.max(1, Number(quota.monthlyLimit || 150));
+          const mLim = Math.max(1, Number(quota.monthlyLimit || 40));
           const dPct = Math.min(100, Math.round((dUsed / dLim) * 100));
           const mPct = Math.min(100, Math.round((mUsed / mLim) * 100));
           const dCls = dPct >= 100 ? 'over' : dPct >= 75 ? 'warn' : '';
           const mCls = mPct >= 100 ? 'over' : mPct >= 75 ? 'warn' : '';
 
           meterEl.innerHTML = `
-            ${res.usingUserKey ? `
-              <div class="zai-byok-banner" style="margin-bottom:10px">
-                <strong>Unlimited BYOK Mode Active</strong>
-                <span class="xs">Requests go through your personal Gemini key — your server allowance (${dUsed}/${dLim} today) is untouched.</span>
-              </div>
-            ` : ''}
             <div class="zai-quota-box">
               <div class="zai-quota-row">
                 <div>
@@ -6514,32 +6478,16 @@ async function renderProfileView(tab = currentSettingsTab) {
     };
     refreshAiStatus();
 
-    $('#zaiSaveCfgBtn', mainArea).onclick = () => {
-      const key = (keyInput?.value || '').trim();
-      if (!key) return toast('Paste your Google Gemini API key or click Clear Key', 'warn');
-      if (window.ZovioAI?.isNonGeminiKey?.(key)) {
-        return toast('Only Google Gemini API keys (starting with AIza...) are supported.', 'err');
-      }
-      window.ZovioAI?.setConfig?.({ key });
-      toast('Saved personal Gemini API key on this device (Unlimited)', 'ok');
-      refreshAiStatus();
-    };
-    $('#zaiClearCfgBtn', mainArea).onclick = () => {
-      if (keyInput) keyInput.value = '';
-      window.ZovioAI?.setConfig?.({ key: '' });
-      toast('Cleared personal Gemini key — using server allowance', 'ok');
-      refreshAiStatus();
-    };
     $('#zaiOpenHubFromSettingsBtn', mainArea).onclick = () => window.ZovioAI?.openHub?.('summarize');
     $('#zaiTestBtn', mainArea).onclick = async () => {
       try {
         const res = await window.ZovioAI.aiRequest('/api/ai/test', {});
         window.triggerZovioHaptic?.('success');
-        toast(`Gemini (${res.model || 'ok'}): ${(res.answer || 'Connected!').slice(0, 60)}`, 'ok');
+        toast(`Gemini (${res.model || 'ok'}): ${(res.answer || 'Connected').slice(0, 60)}`, 'ok');
         refreshAiStatus();
       } catch (err) {
         window.triggerZovioHaptic?.('error');
-        toast(err.message || 'Add a free Gemini API key or upgrade to test', 'err');
+        toast(err.message || 'Zovio AI connection check failed', 'err');
         refreshAiStatus();
       }
     };
@@ -6547,7 +6495,7 @@ async function renderProfileView(tab = currentSettingsTab) {
 
   // TAB: APP & UPDATES
   else if (tab === 'updates') {
-    const installedVer = localStorage.getItem('fireupp.installedVersion') || '1.1.24';
+    const installedVer = localStorage.getItem('fireupp.installedVersion') || '1.1.32';
     mainArea.innerHTML = `
       <div class="settings-pane-wrap">
         <div class="settings-pane-head">
@@ -6986,7 +6934,7 @@ function openDeleteAccountModal() {
   const email = (S.user?.email || `${S.user?.username}@gmail.com`).toLowerCase();
   showModal('Delete Zovio Account', `
     <div class="col gap-m" style="max-width:440px;text-align:center;padding:12px 6px;">
-      <div style="font-size:46px;margin-bottom:6px;">⚠️</div>
+      <div style="display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:14px;background:rgba(229,72,77,0.12);color:#e5484d;margin:0 auto 10px;">${icon('alert')}</div>
       <h3 style="margin:0;font-size:18px;font-weight:700;color:#ef4444;">Permanently Delete Account</h3>
       <p class="muted" style="line-height:1.55;font-size:13.5px;margin:4px 0 14px 0;">
         This action is permanent and cannot be undone. All your messages, private keys, media, workspace items, and profile details will be permanently removed.
@@ -6997,7 +6945,7 @@ function openDeleteAccountModal() {
       </div>
       <div class="modal-warning-box" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:12.5px;color:var(--text-2);text-align:left;line-height:1.5;">
         <div style="font-weight:600;color:var(--text-0);margin-bottom:4px;display:flex;align-items:center;gap:6px;">
-          <span>🔒 Google Account Verification</span>
+          <span class="inline-ico-pill">${icon('lock')} <span>Google Account Verification</span></span>
         </div>
         Authenticate with your Google account (<b>${esc(email)}</b>) to verify ownership and permanently delete your account.
       </div>
@@ -7106,7 +7054,7 @@ function openDeleteAccountModal() {
         const isNonProdOrLegacy = /^(localhost|127\.0\.0\.1|zovio\.up\.railway\.app)$/i.test(window.location.hostname);
         const authOrigin = (/^https?:/i.test(window.location.origin) && !isNonProdOrLegacy)
           ? window.location.origin
-          : (window.ZOVIO_PUBLIC_ORIGIN || 'https://zovio-e4n.pages.dev');
+          : (window.ZOVIO_PUBLIC_ORIGIN || 'https://zovioo.pages.dev');
         const authUrl = `${authOrigin}/desktop-auth.html?session=${deleteSessionId}&action=delete`;
         openZovioExternal(authUrl);
 
@@ -7241,7 +7189,7 @@ async function openStatusPrivacyModal(onSaved) {
       </div>
 
       <div class="row between align-center" style="margin-top:6px">
-        <button type="button" class="btn ghost sm" id="goManageFriendsFromPrivBtn">👥 Manage Saved Contacts</button>
+        <button type="button" class="btn ghost sm" id="goManageFriendsFromPrivBtn">${icon('users')} <span>Manage Saved Contacts</span></button>
         <div class="row gap-s">
           <button type="button" class="btn ghost" id="cancelStatusPrivBtn">Cancel</button>
           <button type="button" class="btn primary glow" id="saveStatusPrivBtn">Save Privacy</button>
@@ -7392,7 +7340,7 @@ async function openBioPrivacyModal(onSaved) {
       </div>
 
       <div class="row between align-center" style="margin-top:6px">
-        <button type="button" class="btn ghost sm" id="goManageFriendsFromBioPrivBtn">👥 Manage Saved Contacts</button>
+        <button type="button" class="btn ghost sm" id="goManageFriendsFromBioPrivBtn">${icon('users')} <span>Manage Saved Contacts</span></button>
         <div class="row gap-s">
           <button type="button" class="btn ghost" id="cancelBioPrivBtn">Cancel</button>
           <button type="button" class="btn primary glow" id="saveBioPrivBtn">Save Privacy</button>
@@ -7550,7 +7498,7 @@ async function openPhonePrivacyModal(onSaved) {
       </div>
 
       <div class="row between align-center" style="margin-top:6px">
-        <button type="button" class="btn ghost sm" id="goManageFriendsFromPhonePrivBtn">👥 Manage Saved Contacts</button>
+        <button type="button" class="btn ghost sm" id="goManageFriendsFromPhonePrivBtn">${icon('users')} <span>Manage Saved Contacts</span></button>
         <div class="row gap-s">
           <button type="button" class="btn ghost" id="cancelPhonePrivBtn">Cancel</button>
           <button type="button" class="btn primary glow" id="savePhonePrivBtn">Save Privacy</button>
@@ -7708,7 +7656,7 @@ async function openMentionPrivacyModal(onSaved) {
       </div>
 
       <div class="row between align-center" style="margin-top:6px">
-        <button type="button" class="btn ghost sm" id="goManageFriendsFromMentionPrivBtn">👥 Manage Saved Contacts</button>
+        <button type="button" class="btn ghost sm" id="goManageFriendsFromMentionPrivBtn">${icon('users')} <span>Manage Saved Contacts</span></button>
         <div class="row gap-s">
           <button type="button" class="btn ghost" id="cancelMentionPrivBtn">Cancel</button>
           <button type="button" class="btn primary glow" id="saveMentionPrivBtn">Save Privacy</button>
@@ -8104,7 +8052,7 @@ function openCreateStatusModal(initialKind = 'image') {
           <button type="button" class="ig-round-btn ig-text-icon-btn" id="igTextModeBtn" title="Add Text"><span>Aa</span></button>
           <button type="button" class="ig-round-btn" id="igOverlayPhotoBtn" title="Add Floating Picture Sticker">🖼️</button>
           <button type="button" class="ig-round-btn" id="igStickersBtn" title="Stickers, Mentions & Widgets">${icon('smile')}</button>
-          <button type="button" class="ig-round-btn" id="igFilterBtn" title="Photo Filters">✨</button>
+          <button type="button" class="ig-round-btn" id="igFilterBtn" title="Photo Filters">${icon('sparkle')}</button>
           <button type="button" class="ig-round-btn" id="igGradientBtn" title="Change Background">${icon('palette')}</button>
           <button type="button" class="ig-round-btn" id="igUploadPhotoBtn" title="Add Photos (Multiple Supported)">${icon('image')}</button>
           <button type="button" class="ig-round-btn" id="igCamToggleBtn" title="Live Camera">${icon('camera')}</button>
@@ -8118,7 +8066,7 @@ function openCreateStatusModal(initialKind = 'image') {
         <div class="row gap-xs align-center" style="justify-content:space-between;width:100%">
           <div class="row gap-xs align-center">
             <button type="button" class="ig-round-btn sm" id="igDrawUndoBtn" title="Undo Stroke">↩</button>
-            <button type="button" class="ig-round-btn sm" id="igDrawClearBtn" title="Clear Drawing">🗑️</button>
+            <button type="button" class="ig-round-btn sm" id="igDrawClearBtn" title="Clear Drawing">${icon('trash')}</button>
             <input type="range" id="igDrawSizeRange" min="2" max="24" value="6" style="width:70px;accent-color:#ff5722" title="Brush Size">
           </div>
           <button type="button" class="ig-done-btn" id="igDrawDoneBtn">Done</button>
@@ -8135,7 +8083,7 @@ function openCreateStatusModal(initialKind = 'image') {
       <div id="studioOverlayLayer" class="studio-overlay-layer"></div>
 
       <!-- INSTAGRAM TRASH BIN (Appears during dragging) -->
-      <div id="igTrashBin" class="ig-trash-bin hidden">🗑️</div>
+      <div id="igTrashBin" class="ig-trash-bin hidden">${icon('trash')}</div>
 
       <!-- MULTI-PICTURE / MULTI-SLIDE FILMSTRIP QUEUE -->
       <div id="igSlidesStrip" class="ig-slides-strip"></div>
@@ -8222,14 +8170,14 @@ function openCreateStatusModal(initialKind = 'image') {
         <div class="ig-sheet-handle"></div>
         <div class="ig-sheet-head">
           <div class="row gap-xs align-center">
-            <span>📍</span>
+            <span class="inline-ico">${icon('pin')}</span>
             <span>Add Location</span>
           </div>
           <button type="button" class="icon-btn" id="igCloseLocSheetBtn">${icon('close')}</button>
         </div>
         <div class="ig-sheet-body">
           <button type="button" class="btn primary sm full" id="igGpsLocBtn" style="gap:8px;margin-bottom:12px;font-weight:700">
-            <span>📍 Use Current GPS Location</span>
+            <span class="inline-ico-pill">${icon('pin')} <span>Use Current GPS Location</span></span>
           </button>
           <div class="row gap-xs" style="margin-bottom:12px">
             <input id="igLocInput" placeholder="Enter city, place, or venue…" style="flex:1;height:38px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,0.08);color:#fff;border:1px solid rgba(255,255,255,0.2)">
@@ -11311,7 +11259,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     sessionStorage.removeItem('fireupp.justUpdated');
     setTimeout(() => {
       SoundFX.play('friend');
-      toast(`✨ Zovio has been updated to ${justUpdatedVer}!`, 'ok');
+      toast(`Zovio updated to v${justUpdatedVer}`, 'ok');
     }, 650);
   }
 
@@ -11319,7 +11267,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   const tbUpdateBtn = document.getElementById('tbUpdateBtn');
   if (tbUpdateBtn) {
     tbUpdateBtn.onclick = () => {
-      installInAppUpdate(S.latestUpdateInfo || { version: '1.1.24', buildHash: S.latestBuildHash || String(Date.now()) });
+      installInAppUpdate(S.latestUpdateInfo || { version: '1.1.32', buildHash: S.latestBuildHash || String(Date.now()) });
     };
   }
 
@@ -11441,7 +11389,7 @@ function showInAppUpdatePrompt(res, forceShow = false) {
         <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:rgba(16,185,129,0.2);color:#34d399;font-size:16px;">⚡</span>
         <div>
           <div>New Update Available</div>
-          <div style="font-size:11px;font-weight:600;color:#94a3b8;">Version ${esc(res.version || '1.1.24')} &bull; Ready to install</div>
+          <div style="font-size:11px;font-weight:600;color:#94a3b8;">Version ${esc(res.version || '1.1.32')} &bull; Ready to install</div>
         </div>
       </div>
       <button type="button" id="closeUpdateBanner" style="background:none;border:none;color:#94a3b8;font-size:16px;cursor:pointer;padding:2px 6px;" title="Dismiss">✕</button>
@@ -11451,7 +11399,7 @@ function showInAppUpdatePrompt(res, forceShow = false) {
     </div>
     <div style="display:flex;align-items:center;gap:8px;margin-top:2px;">
       <button type="button" id="installUpdateNowBtn" class="btn sm primary glow" style="flex:1;justify-content:center;padding:9px 16px;font-size:12.5px;font-weight:800;background:linear-gradient(135deg,#10b981,#059669);border:none;">
-        ⚡ Click to Install Update
+        Install Update
       </button>
       <button type="button" id="dismissUpdateBtn" class="btn sm ghost" style="padding:9px 12px;font-size:12px;">Later</button>
     </div>
@@ -11500,7 +11448,7 @@ async function checkAppVersion(manualTrigger = false) {
       const banner = document.getElementById('appUpdateBanner');
       if (banner) banner.remove();
       if (manualTrigger) {
-        toast(`You are running the latest version of Zovio (v${res.version || '1.1.24'})!`, 'ok');
+        toast(`You are running the latest version of Zovio (v${res.version || '1.1.32'})!`, 'ok');
       }
     }
   } catch (_) {}
@@ -11746,11 +11694,11 @@ async function mountStoragePlansPane(container, highlightPlanId = null, onUpdate
         </div>
 
         <div class="row wrap gap-m muted xs">
-          <span>📁 Files &amp; Media: <b>${fmtBytes(bd.filesBytes || 0)}</b></span>
-          <span>📝 Workspace (Notes/Events/Boards): <b>${fmtBytes(bd.workspaceBytes || 0)}</b></span>
-          <span>💬 Messages: <b>${fmtBytes(bd.messagesBytes || 0)}</b></span>
-          <span>📸 Statuses: <b>${fmtBytes(bd.statusesBytes || 0)}</b></span>
-          ${localStats?.supported ? `<span>💾 Local Cache: <b>${fmtBytes(localStats.totalBytes || 0)}</b> (${localStats.mediaCount || 0} files)</span>` : ''}
+          <span class="inline-ico-pill">${icon('folder')} <span>Files &amp; Media: <b>${fmtBytes(bd.filesBytes || 0)}</b></span>
+          <span class="inline-ico-pill">${icon('note')} <span>Workspace (Notes/Events/Boards): <b>${fmtBytes(bd.workspaceBytes || 0)}</b></span>
+          <span class="inline-ico-pill">${icon('chat')} <span>Messages: <b>${fmtBytes(bd.messagesBytes || 0)}</b></span>
+          <span class="inline-ico-pill">${icon('camera')} <span>Statuses: <b>${fmtBytes(bd.statusesBytes || 0)}</b></span>
+          ${localStats?.supported ? `<span class="inline-ico-pill">${icon('hardDrive')} <span>Local Cache: <b>${fmtBytes(localStats.totalBytes || 0)}</b> (${localStats.mediaCount || 0} files)</span>` : ''}
         </div>
       </div>
 
@@ -13544,7 +13492,7 @@ window.approvePairingQrPayload = approvePairingQrPayload;
         return window.location.origin;
       }
     } catch {}
-    return window.ZOVIO_PUBLIC_ORIGIN || 'https://zovio-e4n.pages.dev';
+    return window.ZOVIO_PUBLIC_ORIGIN || 'https://zovioo.pages.dev';
   }
 
   function buildProfileShareUrl(username) {
@@ -13777,7 +13725,7 @@ window.approvePairingQrPayload = approvePairingQrPayload;
       ctx.fillText('Scan with Zovio QR or Camera', cardW / 2, 782);
       ctx.fillStyle = 'rgba(255,255,255,0.55)';
       ctx.font = '500 18px system-ui, -apple-system, sans-serif';
-      ctx.fillText(window.location.host || 'zovio-e4n.pages.dev', cardW / 2, 818);
+      ctx.fillText(window.location.host || 'zovioo.pages.dev', cardW / 2, 818);
     }
     return out.toDataURL('image/png');
   }

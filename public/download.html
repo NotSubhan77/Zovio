@@ -3,1122 +3,1633 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Zovio — Ultra-Fast Encrypted Calls, Chats & Workspace for Windows</title>
-<link rel="icon" type="image/png" href="/logo-64.png">
-<meta name="description" content="Zovio is an ultra-fast, native Windows desktop application featuring end-to-end encrypted messaging, native HD screensharing, WebRTC P2P voice & video calls, collaborative workspaces, and 24h stories.">
+  <title>Zovio — Private Messaging, Calls and Workspace</title>
+  <link rel="icon" type="image/png" href="/logo-64.png">
+  <meta name="description" content="Zovio pairs your Android phone with your Windows desktop over end-to-end encryption for messaging, WebRTC calls, broadcast channels, and a collaborative workspace.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #090a12;
-      --card-bg: rgba(22, 25, 42, 0.72);
-      --card-border: rgba(255, 255, 255, 0.09);
-      --card-hover: rgba(255, 255, 255, 0.14);
-      --primary: #7c5cff;
-      --primary-grad: linear-gradient(135deg, #7c5cff 0%, #ff5c8a 100%);
-      --flame-grad: linear-gradient(135deg, #ff8c00 0%, #ff3b00 50%, #e91e63 100%);
-      --text-main: #ffffff;
-      --text-muted: #94a3b8;
-      --text-sub: #cbd5e1;
+      --bg-0: #05070d;
+      --bg-1: #090d17;
+      --surface-glass: rgba(16, 21, 34, 0.56);
+      --surface-glass-strong: rgba(13, 18, 29, 0.80);
+      --surface-raised: rgba(24, 31, 48, 0.64);
+      --hairline: rgba(238, 242, 247, 0.085);
+      --hairline-strong: rgba(238, 242, 247, 0.16);
+      --specular: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.035);
+      --text-0: #eef2f7;
+      --text-1: #9aa5b8;
+      --text-2: #6d7990;
+      --accent: #3b82f6;
+      --accent-dark: #2563eb;
+      --positive: #4cc38a;
+      --sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; overflow-x: hidden; max-width: 100%; }
+    html { scroll-behavior: smooth; color-scheme: dark; }
+
     body {
-      background-color: var(--bg);
-      background-image: 
-        radial-gradient(circle at 50% 0%, #1f223d 0%, transparent 60%),
-        radial-gradient(circle at 10% 40%, rgba(124, 92, 255, 0.08) 0%, transparent 40%),
-        radial-gradient(circle at 90% 70%, rgba(255, 59, 0, 0.07) 0%, transparent 45%);
-      color: var(--text-main);
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      font-family: var(--sans);
+      color: var(--text-0);
+      background-color: var(--bg-0);
+      background-image:
+        radial-gradient(1200px 680px at 50% -12%, rgba(37, 99, 235, 0.18), transparent 62%),
+        radial-gradient(860px 540px at 88% 18%, rgba(14, 165, 233, 0.10), transparent 58%),
+        radial-gradient(900px 620px at 14% 72%, rgba(30, 64, 175, 0.12), transparent 64%),
+        linear-gradient(180deg, #070b14 0%, #060912 45%, #04060b 100%);
+      background-attachment: fixed;
+      line-height: 1.55;
       min-height: 100vh;
-      max-width: 100%;
       overflow-x: hidden;
-      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
     }
 
-    /* Ambient background glowing orbs */
-    .ambient-glow {
+    body::before {
+      content: "";
       position: fixed;
-      top: -120px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: min(800px, 100vw);
-      height: 480px;
-      background: radial-gradient(ellipse at center, rgba(255, 92, 138, 0.16) 0%, rgba(124, 92, 255, 0.12) 40%, transparent 75%);
-      filter: blur(80px);
+      inset: 0;
       pointer-events: none;
       z-index: 0;
+      background-image: radial-gradient(rgba(238, 242, 247, 0.045) 1px, transparent 1px);
+      background-size: 28px 28px;
+      mask-image: radial-gradient(ellipse 80% 65% at 50% 24%, #000 30%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 80% 65% at 50% 24%, #000 30%, transparent 100%);
+    }
+
+    /* Scroll Progress Hairline at Very Top */
+    .scroll-rail {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      z-index: 90;
+      background: transparent;
+      pointer-events: none;
+    }
+    .scroll-rail-fill {
+      height: 100%;
+      width: 100%;
+      transform-origin: 0 50%;
+      transform: scaleX(0);
+      background: linear-gradient(90deg, rgba(59, 130, 246, 0.4), var(--accent));
+      will-change: transform;
     }
 
     .container {
       width: 100%;
-      max-width: 1180px;
+      max-width: 1200px;
       margin: 0 auto;
-      padding: 0 24px;
+      padding: 0 28px;
       position: relative;
       z-index: 1;
     }
 
-    /* Top Navigation */
+    /* Navigation — Quiet Frosted Apple Header */
     header.site-header {
       position: sticky;
       top: 0;
-      z-index: 100;
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      background: rgba(9, 10, 18, 0.75);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      z-index: 60;
+      background: rgba(6, 9, 18, 0.68);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border-bottom: 1px solid var(--hairline);
+      transition: background-color 240ms var(--ease), border-color 240ms var(--ease);
+    }
+    header.site-header.is-scrolled {
+      background: rgba(6, 9, 18, 0.86);
+      border-bottom-color: var(--hairline-strong);
     }
     .nav-inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 72px;
+      height: 60px;
+      gap: 24px;
     }
     .brand {
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       text-decoration: none;
-      color: #fff;
+      color: var(--text-0);
+      font-size: 16.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
     }
-    .brand-logo {
-      width: 38px;
-      height: 38px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: rgba(255, 255, 255, 0.05);
-      border-radius: 12px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: 0 4px 16px rgba(255, 59, 0, 0.25);
-    }
-    .brand-title {
-      font-size: 20px;
-      font-weight: 800;
-      letter-spacing: -0.4px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .version-tag {
-      font-size: 11.5px;
-      font-weight: 800;
-      padding: 3px 10px;
-      border-radius: 8px;
-      background: rgba(245, 158, 11, 0.14);
-      color: #f59e0b;
-      border: 1px solid rgba(245, 158, 11, 0.38);
-      text-transform: uppercase;
-      letter-spacing: 0.8px;
+    .brand img {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      display: block;
+      border: 1px solid var(--hairline-strong);
     }
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 24px;
+      gap: 28px;
       list-style: none;
     }
     .nav-links a {
-      color: var(--text-muted);
+      color: var(--text-1);
       text-decoration: none;
-      font-size: 14.5px;
-      font-weight: 600;
-      transition: color 0.2s ease;
+      font-size: 13.5px;
+      font-weight: 400;
+      transition: color 160ms var(--ease);
     }
-    .nav-links a:hover {
-      color: #ffffff;
+    .nav-links a:hover { color: var(--text-0); }
+    .nav-actions { display: flex; align-items: center; gap: 14px; }
+    .nav-quiet {
+      color: var(--text-1);
+      text-decoration: none;
+      font-size: 13.5px;
+      transition: color 160ms var(--ease);
     }
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
+    .nav-quiet:hover { color: var(--text-0); }
 
     /* Buttons */
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 9px;
-      padding: 10px 18px;
-      border-radius: 12px;
-      font-size: 14px;
-      font-weight: 700;
+      gap: 8px;
+      height: 36px;
+      padding: 0 16px;
+      border-radius: 9px;
+      font-family: var(--sans);
+      font-size: 13.5px;
+      font-weight: 500;
       text-decoration: none;
       cursor: pointer;
-      transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
       border: 1px solid transparent;
-      white-space: nowrap;
+      transition: background-color 160ms var(--ease), border-color 160ms var(--ease), transform 140ms var(--ease), opacity 160ms var(--ease);
     }
-    .btn-primary {
-      background: var(--primary-grad);
-      color: #ffffff;
-      box-shadow: 0 6px 20px rgba(124, 92, 255, 0.35);
-    }
-    .btn-primary:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 10px 30px rgba(124, 92, 255, 0.55);
-      opacity: 0.95;
-    }
-    .btn-github {
-      background: rgba(255, 255, 255, 0.07);
-      border-color: rgba(255, 255, 255, 0.16);
-      color: #ffffff;
-    }
-    .btn-github:hover {
-      background: rgba(255, 255, 255, 0.13);
-      border-color: rgba(255, 255, 255, 0.28);
-      transform: translateY(-1px);
-    }
-    .btn-android {
-      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-      color: #ffffff;
-      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.34);
-    }
-    .btn-android:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 10px 28px rgba(16, 185, 129, 0.5);
-      opacity: 0.96;
-    }
-    .btn-lg {
-      padding: 16px 32px;
-      font-size: 16px;
-      border-radius: 16px;
-    }
+    .btn:active { transform: scale(0.97); }
+    .btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .btn-lg { height: 46px; padding: 0 22px; border-radius: 10px; font-size: 14.5px; }
 
-    /* Hero Section */
+    .btn-primary {
+      background: var(--text-0);
+      color: #070a12;
+      border-color: rgba(255, 255, 255, 0.28);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 8px 24px rgba(0, 0, 0, 0.32);
+    }
+    .btn-primary:hover { background: #ffffff; }
+
+    .btn-accent {
+      background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.20);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 8px 22px rgba(37, 99, 235, 0.26);
+    }
+    .btn-accent:hover { background: linear-gradient(180deg, #4b8df8 0%, #2b6aed 100%); }
+
+    .btn-secondary {
+      background: var(--surface-raised);
+      backdrop-filter: blur(20px) saturate(165%);
+      -webkit-backdrop-filter: blur(20px) saturate(165%);
+      color: var(--text-0);
+      border-color: var(--hairline-strong);
+      box-shadow: var(--specular);
+    }
+    .btn-secondary:hover { background: rgba(34, 43, 64, 0.8); }
+
+    /* Hero — Apple Keynote Editorial Opening + Scroll-Driven Dual-Device Stage */
     .hero {
-      padding: 80px 0 60px;
+      padding: 88px 0 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
       text-align: center;
     }
-    .eyebrow {
+    .hero-kicker {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-1);
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 6px 16px;
-      border-radius: 999px;
-      background: rgba(255, 87, 34, 0.12);
-      border: 1px solid rgba(255, 87, 34, 0.28);
-      color: #ff8c00;
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.3px;
-      margin-bottom: 24px;
-      animation: fadeInDown 0.6s ease;
+      margin-bottom: 20px;
+    }
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--positive);
+      flex-shrink: 0;
     }
     .hero-title {
-      font-size: 54px;
-      font-weight: 900;
-      letter-spacing: -1.4px;
-      line-height: 1.15;
+      font-size: clamp(40px, 6.2vw, 72px);
+      font-weight: 500;
+      line-height: 1.03;
+      letter-spacing: -0.032em;
+      color: var(--text-0);
+      max-width: 17ch;
       margin-bottom: 20px;
-      max-width: 920px;
-      margin-left: auto;
-      margin-right: auto;
     }
-    .grad-text {
-      background: var(--flame-grad);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+    .hero-sub {
+      font-size: clamp(16px, 1.5vw, 19px);
+      font-weight: 400;
+      line-height: 1.55;
+      color: var(--text-1);
+      max-width: 52ch;
+      margin-bottom: 32px;
     }
-    .grad-text-purple {
-      background: linear-gradient(135deg, #a78bfa 0%, #f472b6 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-    .hero-subtitle {
-      font-size: 18px;
-      color: var(--text-muted);
-      line-height: 1.65;
-      max-width: 760px;
-      margin: 0 auto 36px;
-    }
-    .hero-cta {
+    .hero-actions {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 16px;
       flex-wrap: wrap;
-      margin-bottom: 20px;
+      gap: 12px;
+      margin-bottom: 18px;
     }
     .hero-meta {
       display: flex;
       align-items: center;
       justify-content: center;
       flex-wrap: wrap;
-      gap: 8px 16px;
-      font-size: 13px;
-      color: #64748b;
-      margin-top: 14px;
-    }
-    .hero-meta span.dot {
-      color: #334155;
+      gap: 8px 20px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-2);
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 44px;
     }
 
-    /* App Preview Window Mockup */
-    .app-preview-wrap {
-      margin: 60px auto 0;
-      max-width: 1040px;
+    /* Interactive Mode Switcher Pill (Sliding Glass Indicator) */
+    .stage-switcher {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(22px) saturate(165%);
+      -webkit-backdrop-filter: blur(22px) saturate(165%);
+      border: 1px solid var(--hairline-strong);
+      box-shadow: var(--specular);
+      margin-bottom: 24px;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+    .stage-pill-bg {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      height: calc(100% - 8px);
+      border-radius: 8px;
+      background: rgba(238, 242, 247, 0.11);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      transition: transform 360ms var(--ease), width 360ms var(--ease);
+      pointer-events: none;
+    }
+    .stage-tab {
+      position: relative;
+      z-index: 1;
+      height: 34px;
+      padding: 0 16px;
+      border: none;
+      background: transparent;
+      color: var(--text-1);
+      font-family: var(--sans);
+      font-size: 13.5px;
+      font-weight: 500;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: color 180ms var(--ease);
+    }
+    .stage-tab svg { width: 15px; height: 15px; }
+    .stage-tab.active, .stage-tab:hover { color: var(--text-0); }
+
+    /* Dual-Device Hardware Stage (Desktop + Paired Android Companion) */
+    .stage-perspective {
+      width: 100%;
+      perspective: 1800px;
+      padding-bottom: 36px;
+    }
+    .stage-composite {
+      position: relative;
+      width: 100%;
+      max-width: 1060px;
+      margin: 0 auto;
+      transform-style: preserve-3d;
+      will-change: transform;
+      transition: transform 120ms linear;
+    }
+
+    /* Windows Desktop Optical Glass Frame */
+    .desktop-frame {
+      width: 100%;
+      border-radius: 20px;
+      background: var(--surface-glass-strong);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border: 1px solid var(--hairline-strong);
+      box-shadow: var(--specular), 0 36px 90px rgba(0, 0, 0, 0.56);
+      overflow: hidden;
+      text-align: left;
       position: relative;
     }
-    .app-preview-frame {
-      border-radius: 20px;
-      background: rgba(15, 17, 28, 0.85);
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: 0 40px 100px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.05);
-      overflow: hidden;
-    }
-    .mock-titlebar {
-      height: 38px;
-      background: #0d0f19;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    .desktop-titlebar {
+      height: 40px;
+      padding: 0 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 0 0 14px;
+      border-bottom: 1px solid var(--hairline);
+      background: rgba(8, 12, 22, 0.72);
       font-size: 12px;
-      color: #94a3b8;
-      user-select: none;
+      color: var(--text-1);
     }
-    .mock-win-controls {
-      display: flex;
-      align-items: center;
-      height: 100%;
+    .tb-left { display: inline-flex; align-items: center; gap: 8px; color: var(--text-0); font-weight: 500; }
+    .tb-left img { width: 16px; height: 16px; border-radius: 4px; }
+    .tb-mid { font-family: var(--mono); font-size: 11px; color: var(--text-2); }
+    .tb-win { display: flex; gap: 12px; color: var(--text-2); font-size: 11px; }
+
+    .desktop-viewport {
+      position: relative;
+      height: 468px;
+      overflow: hidden;
     }
-    .win-btn {
-      width: 44px;
-      height: 38px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 11px;
-      color: #94a3b8;
-      cursor: default;
-      transition: background 0.15s ease, color 0.15s ease;
-    }
-    .win-btn:hover {
-      background: rgba(255, 255, 255, 0.08);
-      color: #fff;
-    }
-    .win-btn.close:hover {
-      background: #e81123;
-      color: #fff;
-    }
-    .mock-body {
+
+    /* Crossfading Product Views inside Desktop Frame */
+    .stage-scene {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transform: translateY(10px) scale(0.99);
+      pointer-events: none;
+      transition: opacity 380ms var(--ease), transform 420ms var(--ease);
       display: grid;
-      grid-template-columns: 74px 310px 1fr;
-      min-height: 480px;
+      grid-template-columns: 56px 232px minmax(0, 1fr);
     }
-    .mock-sidebar {
-      background: #090a12;
-      border-right: 1px solid rgba(255, 255, 255, 0.06);
+    .stage-scene.active {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .app-rail {
+      border-right: 1px solid var(--hairline);
+      padding: 16px 0;
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 16px 0;
-      gap: 20px;
+      gap: 10px;
+      background: rgba(7, 10, 18, 0.45);
     }
-    .mock-sidebar-icon {
-      width: 44px;
-      height: 44px;
+    .rail-ico {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      color: var(--text-2);
+    }
+    .rail-ico.active {
+      background: rgba(59, 130, 246, 0.16);
+      color: var(--text-0);
+      border: 1px solid rgba(59, 130, 246, 0.30);
+    }
+    .rail-ico svg { width: 17px; height: 17px; }
+
+    .app-list {
+      border-right: 1px solid var(--hairline);
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: rgba(10, 15, 26, 0.38);
+    }
+    .app-list-title { font-size: 14px; font-weight: 500; padding: 2px 8px 10px; }
+    .list-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+    }
+    .list-row.active {
+      background: rgba(59, 130, 246, 0.13);
+      border-color: rgba(59, 130, 246, 0.26);
+    }
+    .ava {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 500;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--hairline);
+      flex-shrink: 0;
+    }
+    .ava.cobalt { background: rgba(59, 130, 246, 0.22); border-color: rgba(59, 130, 246, 0.35); }
+    .lr-txt { min-width: 0; flex: 1; }
+    .lr-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lr-sub { font-size: 11.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .app-canvas {
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      min-width: 0;
+    }
+    .canvas-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--hairline);
+    }
+    .canvas-peer { font-size: 14px; font-weight: 500; }
+    .canvas-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-1);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Chats Scene */
+    .chat-stack { display: flex; flex-direction: column; gap: 10px; }
+    .bub {
+      max-width: 78%;
+      padding: 11px 14px;
+      border-radius: 13px;
+      font-size: 13px;
+      line-height: 1.48;
+    }
+    .bub.in {
+      align-self: flex-start;
+      background: var(--surface-raised);
+      border: 1px solid var(--hairline);
+      box-shadow: var(--specular);
+    }
+    .bub.out {
+      align-self: flex-end;
+      background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+    }
+    .pdf-card {
+      margin-top: 8px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--hairline-strong);
+      background: rgba(7, 10, 18, 0.56);
+    }
+    .pdf-preview-bar {
+      height: 54px;
+      padding: 10px 12px;
+      background: rgba(238, 242, 247, 0.05);
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .pdf-line { height: 4px; border-radius: 2px; background: rgba(238, 242, 247, 0.22); width: 72%; }
+    .pdf-line.short { width: 46%; background: rgba(238, 242, 247, 0.12); }
+    .pdf-meta {
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .pdf-badge {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 3px 6px;
+      border-radius: 5px;
+      background: rgba(229, 72, 77, 0.16);
+      color: #f87171;
+      border: 1px solid rgba(229, 72, 77, 0.28);
+    }
+    .composer-mock {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-radius: 11px;
+      background: rgba(8, 12, 22, 0.72);
+      border: 1px solid var(--hairline-strong);
+      font-size: 12.5px;
+      color: var(--text-2);
+    }
+    .keycap {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(238, 242, 247, 0.08);
+      border: 1px solid var(--hairline);
+      color: var(--text-1);
+    }
+
+    /* Calls Scene */
+    .call-grid {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 12px;
+      flex: 1;
+    }
+    .call-tile {
       border-radius: 14px;
+      background: rgba(15, 21, 35, 0.75);
+      border: 1px solid var(--hairline-strong);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+    .call-avatar-lg {
+      width: 60px;
+      height: 60px;
+      border-radius: 16px;
+      background: rgba(59, 130, 246, 0.18);
+      border: 1px solid rgba(59, 130, 246, 0.34);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      font-weight: 500;
+      margin: auto;
+    }
+    .call-dock {
       display: flex;
       align-items: center;
       justify-content: center;
-      background: rgba(255, 255, 255, 0.05);
-      color: #94a3b8;
-      font-size: 18px;
+      gap: 10px;
+      padding: 10px;
+      border-radius: 12px;
+      background: rgba(8, 12, 22, 0.72);
+      border: 1px solid var(--hairline);
     }
-    .mock-sidebar-icon.active {
-      background: var(--primary-grad);
-      color: #fff;
-      box-shadow: 0 4px 16px rgba(124, 92, 255, 0.4);
+    .call-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      background: rgba(238, 242, 247, 0.08);
+      border: 1px solid var(--hairline);
+      color: var(--text-0);
     }
-    .mock-list {
-      background: #0e101c;
-      border-right: 1px solid rgba(255, 255, 255, 0.06);
-      padding: 18px 14px;
+    .call-btn.end { background: #dc2626; border-color: rgba(255, 255, 255, 0.16); }
+    .call-btn svg { width: 16px; height: 16px; }
+
+    /* Space Whiteboard Scene */
+    .wb-stage {
+      flex: 1;
+      border-radius: 14px;
+      border: 1px solid var(--hairline-strong);
+      background:
+        radial-gradient(rgba(238, 242, 247, 0.11) 1px, transparent 1px),
+        rgba(9, 13, 24, 0.75);
+      background-size: 20px 20px;
+      position: relative;
+      overflow: hidden;
+      padding: 18px;
+    }
+    .wb-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: var(--surface-glass-strong);
+      border: 1px solid var(--hairline-strong);
+      font-size: 12px;
+      color: var(--text-1);
+      box-shadow: var(--specular);
+    }
+    .wb-box {
+      position: absolute;
+      left: 36px;
+      top: 76px;
+      width: 240px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1.5px solid var(--accent);
+      background: rgba(15, 23, 42, 0.65);
+      font-size: 14px;
+      color: var(--text-0);
+    }
+    .wb-handle {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 1.5px solid var(--accent);
+    }
+    .wb-handle.tl { top: -4px; left: -4px; }
+    .wb-handle.tr { top: -4px; right: -4px; }
+    .wb-handle.bl { bottom: -4px; left: -4px; }
+    .wb-handle.br { bottom: -4px; right: -4px; }
+    .wb-sticky {
+      position: absolute;
+      right: 36px;
+      bottom: 30px;
+      width: 190px;
+      padding: 14px;
+      border-radius: 10px;
+      background: rgba(254, 240, 138, 0.14);
+      border: 1px solid rgba(250, 204, 21, 0.30);
+      font-size: 12.5px;
+      color: var(--text-0);
+    }
+
+    /* Zovio AI Scene */
+    .ai-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .ai-card {
+      padding: 16px;
+      border-radius: 14px;
+      background: var(--surface-raised);
+      border: 1px solid var(--hairline-strong);
+      box-shadow: var(--specular);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .ai-card h4 { font-size: 14px; font-weight: 500; }
+    .ai-card p { font-size: 13px; color: var(--text-1); line-height: 1.55; }
+    .ai-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ai-chip {
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: rgba(59, 130, 246, 0.14);
+      border: 1px solid rgba(59, 130, 246, 0.28);
+      font-size: 12.5px;
+      color: var(--text-0);
+    }
+
+    /* Paired Android Companion Floating Frame (Bottom Right Overlap) */
+    .phone-companion {
+      position: absolute;
+      right: -20px;
+      bottom: -24px;
+      width: 224px;
+      border-radius: 28px;
+      padding: 10px;
+      background: rgba(11, 15, 25, 0.90);
+      backdrop-filter: blur(26px) saturate(180%);
+      -webkit-backdrop-filter: blur(26px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 28px 60px rgba(0, 0, 0, 0.62);
+      text-align: left;
+      z-index: 4;
+      transition: transform 380ms var(--ease);
+    }
+    .phone-screen {
+      border-radius: 19px;
+      background: #090d18;
+      border: 1px solid var(--hairline);
+      padding: 12px;
       display: flex;
       flex-direction: column;
       gap: 10px;
-      text-align: left;
+      min-height: 248px;
     }
-    .mock-chat-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 10px;
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.03);
-    }
-    .mock-chat-row.active {
-      background: rgba(124, 92, 255, 0.12);
-      border: 1px solid rgba(124, 92, 255, 0.3);
-    }
-    .mock-avatar {
-      width: 36px;
-      height: 36px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #f97316 0%, #ec4899 100%);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 700;
-      font-size: 13px;
-    }
-    .mock-main {
-      padding: 24px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      text-align: left;
-    }
-    .mock-bubble {
-      padding: 12px 16px;
-      border-radius: 16px;
-      max-width: 340px;
-      font-size: 13.5px;
-      line-height: 1.45;
-      margin-bottom: 12px;
-    }
-    .mock-bubble.in {
-      background: rgba(255, 255, 255, 0.06);
-      border-bottom-left-radius: 4px;
-    }
-    .mock-bubble.out {
-      background: var(--primary-grad);
-      border-bottom-right-radius: 4px;
-      margin-left: auto;
-      color: #fff;
-    }
-
-    /* Section Headers */
-    .section-head {
-      text-align: center;
-      max-width: 720px;
-      margin: 100px auto 48px;
-    }
-    .section-badge {
-      font-size: 12px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 1px;
-      color: #a78bfa;
-      margin-bottom: 12px;
-      display: inline-block;
-    }
-    .section-title {
-      font-size: 38px;
-      font-weight: 800;
-      letter-spacing: -0.8px;
-      margin-bottom: 14px;
-    }
-    .section-sub {
-      font-size: 16px;
-      color: var(--text-muted);
-      line-height: 1.6;
-    }
-
-    /* Features Grid */
-    .features-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
-    }
-    .feature-card {
-      background: var(--card-bg);
-      backdrop-filter: blur(20px);
-      border: 1px solid var(--card-border);
-      border-radius: 20px;
-      padding: 28px 24px;
-      transition: all 0.25s ease;
-      text-align: left;
-    }
-    .feature-card:hover {
-      transform: translateY(-4px);
-      border-color: var(--card-hover);
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
-    }
-    .f-icon-wrap {
-      width: 52px;
-      height: 52px;
-      border-radius: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 24px;
-      margin-bottom: 20px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    .feature-card h3 {
-      font-size: 19px;
-      font-weight: 700;
-      margin-bottom: 10px;
-      color: #ffffff;
-    }
-    .feature-card p {
-      font-size: 14px;
-      color: var(--text-muted);
-      line-height: 1.55;
-    }
-    .pill-list {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      margin-top: 16px;
-    }
-    .pill {
-      font-size: 11px;
-      font-weight: 600;
-      padding: 3px 9px;
-      border-radius: 6px;
-      background: rgba(255, 255, 255, 0.06);
-      color: var(--text-sub);
-    }
-
-    /* GitHub Star / Developer Section */
-    .github-section {
-      margin: 80px 0;
-      background: linear-gradient(135deg, rgba(22, 25, 42, 0.85) 0%, rgba(13, 15, 25, 0.95) 100%);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 28px;
-      padding: 48px;
+    .phone-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 36px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--text-2);
     }
-    .github-info {
-      display: flex;
-      align-items: center;
-      gap: 24px;
-    }
-    .github-avatar {
-      width: 84px;
-      height: 84px;
-      border-radius: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.2);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-    }
-    .github-text h3 {
-      font-size: 24px;
-      font-weight: 800;
-      margin-bottom: 6px;
-    }
-    .github-text p {
-      font-size: 14.5px;
-      color: var(--text-muted);
-      line-height: 1.55;
-      max-width: 520px;
-    }
-    .github-actions {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      min-width: 200px;
-    }
-
-    /* Feedback & Email Section */
-    .contact-section {
-      margin: 80px 0 100px;
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      border-radius: 28px;
-      padding: 52px 48px;
-      text-align: center;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
-    }
-    .contact-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 18px;
-      margin: 36px 0;
-      text-align: left;
-    }
-    .contact-card {
-      background: rgba(255, 255, 255, 0.035);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 18px;
-      padding: 22px;
-      cursor: pointer;
-      text-decoration: none;
-      color: inherit;
-      transition: all 0.22s ease;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-    .contact-card:hover {
-      background: rgba(255, 255, 255, 0.07);
-      border-color: rgba(255, 255, 255, 0.2);
-      transform: translateY(-3px);
-    }
-    .contact-card h4 {
-      font-size: 16px;
-      font-weight: 700;
-      margin-bottom: 6px;
-      color: #fff;
-    }
-    .contact-card p {
-      font-size: 13px;
-      color: var(--text-muted);
-      line-height: 1.45;
-      margin-bottom: 14px;
-    }
-    .contact-card-btn {
-      font-size: 13px;
-      font-weight: 700;
-      color: #a78bfa;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .email-box {
+    .phone-title { font-size: 12.5px; font-weight: 500; color: var(--text-0); }
+    .phone-sync-note {
+      margin-top: auto;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--positive);
       display: inline-flex;
       align-items: center;
-      gap: 14px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 16px;
-      padding: 12px 20px;
-      margin-top: 10px;
-    }
-    .email-address {
-      font-family: monospace;
-      font-size: 15px;
-      font-weight: 700;
-      color: #ff9800;
-      letter-spacing: 0.4px;
-    }
-    .copy-btn {
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      color: #fff;
-      padding: 6px 14px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-    .copy-btn:hover {
-      background: rgba(255, 255, 255, 0.18);
+      gap: 6px;
+      padding-top: 8px;
+      border-top: 1px solid var(--hairline);
     }
 
-    /* Final CTA Banner */
-    .final-cta {
-      text-align: center;
-      padding: 80px 24px 100px;
-      background: radial-gradient(circle at 50% 50%, rgba(124, 92, 255, 0.14) 0%, transparent 65%);
-    }
-    .final-cta h2 {
-      font-size: 42px;
-      font-weight: 900;
-      letter-spacing: -1px;
-      margin-bottom: 16px;
-    }
-
-    /* Footer */
-    footer.site-footer {
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
-      padding: 40px 0;
-      color: #64748b;
-      font-size: 13.5px;
-      text-align: center;
-    }
-    .footer-links {
-      display: flex;
-      justify-content: center;
+    /* Key Figures Strip (Tabular Nums) */
+    .metrics-strip {
+      margin: 48px 0 0;
+      padding: 32px 0;
+      border-top: 1px solid var(--hairline);
+      border-bottom: 1px solid var(--hairline);
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 24px;
-      margin-bottom: 16px;
     }
-    .footer-links a {
-      color: #94a3b8;
-      text-decoration: none;
-      font-weight: 600;
-      transition: color 0.2s;
+    .metric { display: flex; flex-direction: column; gap: 4px; }
+    .metric-val {
+      font-size: 30px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-0);
     }
-    .footer-links a:hover {
-      color: #fff;
+    .metric-lbl { font-size: 13px; color: var(--text-1); }
+
+    /* Sections & Optical Sheen Cards */
+    .section { padding: 96px 0; }
+    .section-head {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 44px;
+      max-width: 56ch;
+    }
+    .section-kicker { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+    .section-title {
+      font-size: clamp(28px, 3.4vw, 40px);
+      font-weight: 500;
+      letter-spacing: -0.024em;
+      line-height: 1.1;
+    }
+    .section-sub { font-size: 15.5px; color: var(--text-1); }
+
+    .bento {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .glass-card {
+      position: relative;
+      padding: 28px;
+      border-radius: 18px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(22px) saturate(165%);
+      -webkit-backdrop-filter: blur(22px) saturate(165%);
+      border: 1px solid var(--hairline);
+      box-shadow: var(--specular);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow: hidden;
+      transition: border-color 220ms var(--ease), background-color 220ms var(--ease), transform 380ms var(--ease), opacity 380ms var(--ease);
+    }
+    /* Subtle neutral optical sheen following cursor (pure white glass refraction, never neon) */
+    .glass-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.075), transparent 62%);
+      transition: opacity 260ms var(--ease);
+    }
+    .glass-card:hover {
+      border-color: var(--hairline-strong);
+      background: rgba(20, 27, 43, 0.68);
+    }
+    .glass-card:hover::after { opacity: 1; }
+
+    .span-7 { grid-column: span 7; }
+    .span-5 { grid-column: span 5; }
+    .span-4 { grid-column: span 4; }
+    .span-6 { grid-column: span 6; }
+
+    .card-ico {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--surface-raised);
+      border: 1px solid var(--hairline-strong);
+      display: grid;
+      place-items: center;
+      color: var(--text-1);
+    }
+    .card-ico svg { width: 18px; height: 18px; }
+    .glass-card h3 { font-size: 18px; font-weight: 500; letter-spacing: -0.01em; }
+    .glass-card p { font-size: 14.5px; color: var(--text-1); line-height: 1.58; }
+    .card-foot {
+      margin-top: auto;
+      padding-top: 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-2);
     }
 
-    /* Responsive */
-    @media (max-width: 900px) {
-      .container { padding: 0 18px; }
-      .hero { padding: 52px 0 44px; }
-      .hero-title { font-size: 38px; }
-      .features-grid { grid-template-columns: 1fr; }
-      .github-section { flex-direction: column; text-align: center; padding: 30px 22px; margin: 56px 0; }
-      .github-info { flex-direction: column; }
-      .contact-section { padding: 34px 22px; margin: 56px 0 72px; }
-      .contact-grid { grid-template-columns: 1fr; }
-      .mock-body { grid-template-columns: 1fr; }
-      .mock-sidebar, .mock-list { display: none; }
+    /* Sticky Apple-Style Sync Story Section */
+    .story-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+      gap: 48px;
+      align-items: start;
+    }
+    .story-steps { display: flex; flex-direction: column; gap: 20px; }
+    .story-step {
+      padding: 24px;
+      border-radius: 16px;
+      border: 1px solid var(--hairline);
+      background: rgba(14, 19, 31, 0.42);
+      cursor: pointer;
+      transition: background-color 220ms var(--ease), border-color 220ms var(--ease);
+    }
+    .story-step.active {
+      background: var(--surface-glass-strong);
+      border-color: var(--hairline-strong);
+      box-shadow: var(--specular);
+    }
+    .story-step-num {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--accent);
+      margin-bottom: 8px;
+      display: block;
+    }
+    .story-step h3 { font-size: 18px; font-weight: 500; margin-bottom: 6px; }
+    .story-step p { font-size: 14px; color: var(--text-1); line-height: 1.55; }
+
+    .story-visual {
+      position: sticky;
+      top: 96px;
+      padding: 28px;
+      border-radius: 20px;
+      background: var(--surface-glass-strong);
+      backdrop-filter: blur(26px) saturate(175%);
+      -webkit-backdrop-filter: blur(26px) saturate(175%);
+      border: 1px solid var(--hairline-strong);
+      box-shadow: var(--specular), 0 28px 64px rgba(0, 0, 0, 0.44);
+      min-height: 360px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .story-vis-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-1);
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--hairline);
+    }
+    .story-vis-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 14px;
+      transition: opacity 260ms var(--ease), transform 260ms var(--ease);
+    }
+    .story-vis-body.is-swapping { opacity: 0; transform: translateY(6px); }
+    .sv-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--surface-raised);
+      border: 1px solid var(--hairline);
+      font-size: 13.5px;
+    }
+    .sv-code { font-family: var(--mono); font-size: 12px; color: var(--text-1); }
+
+    /* Final Download CTA */
+    .install-panel {
+      padding: 44px;
+      border-radius: 24px;
+      background: var(--surface-glass-strong);
+      backdrop-filter: blur(26px) saturate(175%);
+      -webkit-backdrop-filter: blur(26px) saturate(175%);
+      border: 1px solid var(--hairline-strong);
+      box-shadow: var(--specular), 0 28px 68px rgba(0, 0, 0, 0.46);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 28px;
+    }
+    .install-copy { max-width: 52ch; display: flex; flex-direction: column; gap: 10px; }
+    .install-copy h2 { font-size: clamp(26px, 3vw, 34px); font-weight: 500; letter-spacing: -0.02em; }
+    .install-copy p { font-size: 15px; color: var(--text-1); }
+
+    footer.site-footer {
+      border-top: 1px solid var(--hairline);
+      padding: 32px 0 48px;
+      color: var(--text-2);
+      font-size: 13px;
+    }
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .footer-links { display: flex; gap: 22px; flex-wrap: wrap; }
+    .footer-links a { color: var(--text-1); text-decoration: none; transition: color 150ms var(--ease); }
+    .footer-links a:hover { color: var(--text-0); }
+
+    /* Fluid Scroll Choreography Reveal States */
+    [data-reveal] {
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity 540ms var(--ease), transform 620ms var(--ease);
+    }
+    [data-reveal].in-view {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      [data-reveal] { opacity: 1; transform: none; transition: none; }
+      .stage-composite { transform: none !important; }
+      .stage-scene, .stage-pill-bg, .story-vis-body { transition: none; }
+    }
+
+    @media (max-width: 980px) {
+      .phone-companion { display: none; }
+      .story-grid { grid-template-columns: 1fr; }
+      .story-visual { position: static; }
+      .metrics-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .span-7, .span-5, .span-4, .span-6 { grid-column: span 12; }
       .nav-links { display: none; }
-      .email-box { flex-wrap: wrap; max-width: 100%; justify-content: center; }
-      .email-address { word-break: break-all; font-size: 13.5px; }
-      .footer-links { flex-wrap: wrap; gap: 14px; }
     }
-
     @media (max-width: 680px) {
-      .nav-inner { height: 62px; gap: 8px; }
-      .brand { gap: 9px; min-width: 0; }
-      .brand-title { font-size: 18px; }
-      .version-tag { display: none; }
-      .nav-actions { gap: 6px; flex-shrink: 0; }
-      .nav-actions .btn-github { display: none; }
-      .nav-actions .btn { padding: 7px 11px; font-size: 12px; border-radius: 10px; gap: 5px; }
-      .nav-actions .btn svg { width: 14px; height: 14px; }
-      .hero { padding: 36px 0 36px; }
-      .eyebrow { max-width: 100%; flex-wrap: wrap; justify-content: center; font-size: 11.5px; padding: 6px 12px; }
-      .hero-title { font-size: 31px; letter-spacing: -0.9px; }
-      .hero-subtitle { font-size: 15px; margin-bottom: 26px; }
-      .hero-cta { flex-direction: column; align-items: stretch; gap: 10px; }
-      .hero-cta .btn-lg { width: 100%; padding: 14px 18px; font-size: 15px; border-radius: 14px; }
-      .hero-meta span.dot { display: none; }
-      .app-preview-wrap { margin-top: 36px; }
-      .section-title { font-size: 28px; }
-      .feature-card { padding: 22px 18px; }
-      .final-cta { padding: 54px 18px 68px; }
-      .final-cta h2 { font-size: 28px; }
-    }
-
-    @keyframes fadeInDown {
-      from { opacity: 0; transform: translateY(-12px); }
-      to { opacity: 1; transform: translateY(0); }
+      .container { padding: 0 20px; }
+      .hero { padding: 56px 0 24px; }
+      .stage-scene { grid-template-columns: 1fr; }
+      .app-rail, .app-list { display: none; }
+      .desktop-viewport { height: 390px; }
+      .call-grid { grid-template-columns: 1fr; }
+      .install-panel { padding: 28px 22px; }
+      .hero-actions { width: 100%; }
+      .hero-actions .btn-lg { flex: 1 1 220px; }
     }
   </style>
 </head>
 <body>
-  <div class="ambient-glow"></div>
+  <div class="scroll-rail" aria-hidden="true"><div class="scroll-rail-fill" id="scrollRailFill"></div></div>
 
-  <!-- Site Navigation -->
-  <header class="site-header">
+  <header class="site-header" id="siteHeader">
     <div class="container nav-inner">
       <a href="/" class="brand">
-        <div class="brand-logo" style="overflow:hidden;padding:0;">
-          <img src="/logo-64.png" width="38" height="38" style="display:block;border-radius:10px;" alt="Zovio">
-        </div>
-        <div class="brand-title">
-          <span>Zovio</span>
-          <span class="version-tag">BETA APP</span>
-        </div>
+        <img src="/logo-64.png" width="28" height="28" alt="Zovio">
+        <span>Zovio</span>
       </a>
 
       <ul class="nav-links">
-        <li><a href="#features">Features</a></li>
+        <li><a href="#showcase">Overview</a></li>
         <li><a href="#modules">Modules</a></li>
-        <li><a href="#github">GitHub</a></li>
-        <li><a href="#feedback">Feedback & Issues</a></li>
+        <li><a href="#architecture">Security</a></li>
+        <li><a href="#downloads">Downloads</a></li>
       </ul>
 
       <div class="nav-actions">
-        <a href="https://github.com/NotSubhan77/fireupp-backend" target="_blank" rel="noopener noreferrer" class="btn btn-github">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
-          </svg>
-          <span>Star on GitHub</span>
-        </a>
-        <a href="/download/Zovio.apk?v=1.1.24" download="Zovio.apk" class="btn btn-android">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-            <path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24a11.43 11.43 0 0 0-8.94 0L5.65 5.67c-.19-.28-.54-.37-.83-.22-.3.16-.42.54-.26.85l1.84 3.18C4.07 10.75 2.54 13.06 2.2 15.8h19.6c-.34-2.74-1.87-5.05-4.2-6.32zM7 13.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm10 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/>
-          </svg>
-          <span>Android .apk</span>
-        </a>
-        <a href="/download/Zovio_Setup.exe?v=1.1.24" download="Zovio_Setup.exe" class="btn btn-primary">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="7 10 12 15 17 10"/>
-            <line x1="12" y1="15" x2="12" y2="3"/>
-          </svg>
-          <span>Windows .exe</span>
+        <a href="https://github.com/NotSubhan77/Zovio" target="_blank" rel="noopener noreferrer" class="nav-quiet">GitHub</a>
+        <a href="/download/Zovio_Setup.exe?v=1.1.32" download="Zovio_Setup.exe" class="btn btn-primary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Download</span>
         </a>
       </div>
     </div>
   </header>
 
-  <!-- Hero Section -->
   <main class="container">
-    <section class="hero">
-      <div class="eyebrow">
-        <img src="/logo-64.png" width="16" height="16" style="vertical-align:middle;display:inline-block;" alt="Zovio">
-        <span>Windows Desktop &amp; Android Mobile &bull; WebRTC P2P + E2EE + WiFi Sync</span>
+    <section class="hero" id="showcase">
+      <div class="hero-kicker" data-reveal>
+        <span class="live-dot"></span>
+        <span>Zovio 1.1.32 · Windows and Android</span>
       </div>
 
-      <h1 class="hero-title">
-        Private Messaging. Crystal-Clear Calls. <span class="grad-text">Windows &amp; Android In Sync.</span>
-      </h1>
+      <h1 class="hero-title" data-reveal style="transition-delay:60ms">Private messaging, calls and workspace in sync</h1>
 
-      <p class="hero-subtitle">
-        Zovio pairs your Android phone as your primary encrypted identity with your Windows desktop via instant QR pairing &amp; local WiFi sync. Enjoy E2E chats, picture-in-picture voice &amp; video calls, 60 FPS screensharing, 24h stories, interactive whiteboards, and broadcast channels.
+      <p class="hero-sub" data-reveal style="transition-delay:120ms">
+        Pair your Android phone with your Windows desktop over end-to-end encryption. Read PDFs right inside chat, join WebRTC calls by room code, and sketch on an infinite whiteboard.
       </p>
 
-      <div class="hero-cta">
-        <a href="/download/Zovio.apk?v=1.1.24" download="Zovio.apk" class="btn btn-android btn-lg" id="androidDownloadBtn">
-          <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor">
-            <path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24a11.43 11.43 0 0 0-8.94 0L5.65 5.67c-.19-.28-.54-.37-.83-.22-.3.16-.42.54-.26.85l1.84 3.18C4.07 10.75 2.54 13.06 2.2 15.8h19.6c-.34-2.74-1.87-5.05-4.2-6.32zM7 13.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm10 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/>
-          </svg>
-          <span>Download for Android (.apk)</span>
+      <div class="hero-actions" data-reveal style="transition-delay:180ms">
+        <a href="/download/Zovio_Setup.exe?v=1.1.32" download="Zovio_Setup.exe" class="btn btn-primary btn-lg" id="mainDownloadBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><line x1="8" y1="20" x2="16" y2="20"/><line x1="12" y1="16" x2="12" y2="20"/></svg>
+          <span>Download for Windows</span>
         </a>
-
-        <a href="/download/Zovio_Setup.exe?v=1.1.24" download="Zovio_Setup.exe" class="btn btn-primary btn-lg" id="mainDownloadBtn">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="7 10 12 15 17 10"/>
-            <line x1="12" y1="15" x2="12" y2="3"/>
-          </svg>
-          <span>Download for Windows (.exe)</span>
-        </a>
-
-        <a href="https://github.com/NotSubhan77/fireupp-backend" target="_blank" rel="noopener noreferrer" class="btn btn-github btn-lg">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
-          </svg>
-          <span>GitHub</span>
+        <a href="/download/Zovio.apk?v=1.1.32" download="Zovio.apk" class="btn btn-secondary btn-lg" id="androidDownloadBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
+          <span>Download Android APK</span>
         </a>
       </div>
 
-      <div class="hero-meta">
-        <span>Android 8.0+ APK (17 MB)</span>
-        <span class="dot">&bull;</span>
-        <span>Windows 10 &amp; 11 (85 MB)</span>
-        <span class="dot">&bull;</span>
-        <span>Version 1.1.24 Release</span>
-        <span class="dot">&bull;</span>
-        <span>100% Free &amp; Open Source</span>
+      <div class="hero-meta" data-reveal style="transition-delay:220ms">
+        <span>Windows 10/11 · 85 MB</span>
+        <span>Android 8.0+ · 17 MB</span>
+        <span>Version 1.1.32 Setup Installer</span>
       </div>
 
-      <!-- App Preview Window Mockup -->
-      <div class="app-preview-wrap">
-        <div class="app-preview-frame">
-          <div class="mock-titlebar">
-            <div style="display:flex;align-items:center;gap:8px;">
-              <img src="/logo-64.png" width="16" height="16" style="border-radius:4px;" alt="Zovio">
-              <span style="font-weight:700;font-size:12px;color:#cbd5e1;">Zovio</span>
+      <div class="stage-switcher" id="stageSwitcher" role="tablist" aria-label="Product views" data-reveal style="transition-delay:260ms">
+        <div class="stage-pill-bg" id="stagePillBg"></div>
+        <button type="button" class="stage-tab active" role="tab" aria-selected="true" data-scene="chats">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>ZovioChats</span>
+        </button>
+        <button type="button" class="stage-tab" role="tab" aria-selected="false" data-scene="calls">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+          <span>ZovioCalls</span>
+        </button>
+        <button type="button" class="stage-tab" role="tab" aria-selected="false" data-scene="space">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          <span>ZovioSpace</span>
+        </button>
+        <button type="button" class="stage-tab" role="tab" aria-selected="false" data-scene="ai">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/></svg>
+          <span>Zovio AI</span>
+        </button>
+      </div>
+
+      <div class="stage-perspective" data-reveal style="transition-delay:300ms">
+        <div class="stage-composite" id="stageComposite">
+          <div class="desktop-frame">
+            <div class="desktop-titlebar">
+              <span class="tb-left"><img src="/logo-64.png" width="16" height="16" alt="Zovio"><span>Zovio Desktop</span></span>
+              <span class="tb-mid">AES-GCM · zovioo.pages.dev</span>
+              <div class="tb-win" aria-hidden="true"><span>&#8211;</span><span>&#9633;</span><span>&#215;</span></div>
             </div>
-            <div>Zovio — Encrypted Desktop Client</div>
-            <div class="mock-win-controls">
-              <div class="win-btn" title="Minimize">─</div>
-              <div class="win-btn" title="Maximize">□</div>
-              <div class="win-btn close" title="Close">✕</div>
+
+            <div class="desktop-viewport">
+              <!-- Scene 1: ZovioChats -->
+              <div class="stage-scene active" data-scene-panel="chats">
+                <div class="app-rail" aria-hidden="true">
+                  <div class="rail-ico active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+                  <div class="rail-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></div>
+                  <div class="rail-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg></div>
+                  <div class="rail-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></div>
+                </div>
+                <div class="app-list">
+                  <div class="app-list-title">ZovioChats</div>
+                  <div class="list-row active">
+                    <div class="ava cobalt">SM</div>
+                    <div class="lr-txt"><div class="lr-name">Sourav M.</div><div class="lr-sub">Q4_Architecture.pdf</div></div>
+                  </div>
+                  <div class="list-row">
+                    <div class="ava">DR</div>
+                    <div class="lr-txt"><div class="lr-name">Design Review</div><div class="lr-sub">Room zvx-4912-kmp</div></div>
+                  </div>
+                  <div class="list-row">
+                    <div class="ava">ZC</div>
+                    <div class="lr-txt"><div class="lr-name">ZovioCasts Updates</div><div class="lr-sub">Release notes 1.1.32</div></div>
+                  </div>
+                  <div class="list-row">
+                    <div class="ava">SV</div>
+                    <div class="lr-txt"><div class="lr-name">Saved Messages</div><div class="lr-sub">Encrypted vault</div></div>
+                  </div>
+                </div>
+                <div class="app-canvas">
+                  <div class="canvas-head">
+                    <span class="canvas-peer">Sourav M.</span>
+                    <span class="canvas-tag"><span class="live-dot"></span> End-to-end encrypted</span>
+                  </div>
+                  <div class="chat-stack">
+                    <div class="bub in">
+                      Here is the finalized system spec PDF for tomorrow's sync.
+                      <div class="pdf-card">
+                        <div class="pdf-preview-bar">
+                          <div class="pdf-line"></div>
+                          <div class="pdf-line short"></div>
+                          <div class="pdf-line" style="width:58%"></div>
+                        </div>
+                        <div class="pdf-meta">
+                          <div>
+                            <div style="font-size:12px;font-weight:500;">Q4_Architecture.pdf</div>
+                            <div style="font-size:11px;color:var(--text-2);font-family:var(--mono);">1.4 MB · Downloaded · Tap to preview</div>
+                          </div>
+                          <span class="pdf-badge">PDF</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="bub out">
+                      Reviewed it right inside the chat viewer. Let's start the call at 4:00 PM.
+                    </div>
+                  </div>
+                  <div class="composer-mock">
+                    <span>Write a message</span>
+                    <span class="keycap">Enter</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Scene 2: ZovioCalls -->
+              <div class="stage-scene" data-scene-panel="calls">
+                <div class="app-rail" aria-hidden="true">
+                  <div class="rail-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+                  <div class="rail-ico active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></div>
+                  <div class="rail-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg></div>
+                  <div class="rail-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></div>
+                </div>
+                <div class="app-list">
+                  <div class="app-list-title">ZovioCalls</div>
+                  <div class="list-row active">
+                    <div class="ava cobalt">DR</div>
+                    <div class="lr-txt"><div class="lr-name">Design Review</div><div class="lr-sub">zvx-4912-kmp · Live</div></div>
+                  </div>
+                  <div class="list-row">
+                    <div class="ava">SM</div>
+                    <div class="lr-txt"><div class="lr-name">Sourav M.</div><div class="lr-sub">Yesterday · 18m</div></div>
+                  </div>
+                </div>
+                <div class="app-canvas">
+                  <div class="canvas-head">
+                    <span class="canvas-peer">Room zvx-4912-kmp</span>
+                    <span class="canvas-tag"><span class="live-dot"></span> WebRTC P2P · 1080p60</span>
+                  </div>
+                  <div class="call-grid">
+                    <div class="call-tile">
+                      <span class="canvas-tag">Screen Share · Primary Display</span>
+                      <div class="call-avatar-lg">SM</div>
+                      <span style="font-size:12px;color:var(--text-1);">Sourav M. · Presenting</span>
+                    </div>
+                    <div class="call-tile">
+                      <span class="canvas-tag">You · Camera On</span>
+                      <div class="call-avatar-lg" style="background:rgba(238,242,247,0.08);border-color:var(--hairline-strong);">NS</div>
+                      <span style="font-size:12px;color:var(--text-1);">@notsubhan · 14 ms</span>
+                    </div>
+                  </div>
+                  <div class="call-dock">
+                    <span class="call-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg></span>
+                    <span class="call-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
+                    <span class="call-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span>
+                    <span class="call-btn end"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/></svg></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Scene 3: ZovioSpace Whiteboard -->
+              <div class="stage-scene" data-scene-panel="space">
+                <div class="app-rail" aria-hidden="true">
+                  <div class="rail-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+                  <div class="rail-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></div>
+                  <div class="rail-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg></div>
+                  <div class="rail-ico active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></div>
+                </div>
+                <div class="app-list">
+                  <div class="app-list-title">ZovioSpace</div>
+                  <div class="list-row active">
+                    <div class="ava cobalt">WB</div>
+                    <div class="lr-txt"><div class="lr-name">Architecture Board</div><div class="lr-sub">Infinite canvas · 100%</div></div>
+                  </div>
+                  <div class="list-row">
+                    <div class="ava">NT</div>
+                    <div class="lr-txt"><div class="lr-name">Release Checklist</div><div class="lr-sub">6 tasks · Due 18:00</div></div>
+                  </div>
+                </div>
+                <div class="app-canvas">
+                  <div class="canvas-head">
+                    <span class="canvas-peer">Architecture Board</span>
+                    <span class="canvas-tag">Infinite Pan &amp; Zoom · Encrypted</span>
+                  </div>
+                  <div class="wb-stage">
+                    <div class="wb-pill">
+                      <span>Sans · 22px</span>
+                      <span style="color:var(--text-0);font-weight:600;">B</span>
+                      <span>I</span>
+                      <span>U</span>
+                    </div>
+                    <div class="wb-box">
+                      <span class="wb-handle tl"></span>
+                      <span class="wb-handle tr"></span>
+                      <span class="wb-handle bl"></span>
+                      <span class="wb-handle br"></span>
+                      Cloudflare Workers + Durable SQLite Edge Sync
+                    </div>
+                    <div class="wb-sticky">
+                      <div style="font-family:var(--mono);font-size:10px;color:var(--text-1);margin-bottom:4px;">NOTE</div>
+                      Verify QR handoff on Android 14 and Windows 11 builds.
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Scene 4: Zovio AI -->
+              <div class="stage-scene" data-scene-panel="ai">
+                <div class="app-rail" aria-hidden="true">
+                  <div class="rail-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+                  <div class="rail-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></div>
+                  <div class="rail-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg></div>
+                  <div class="rail-ico active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/></svg></div>
+                </div>
+                <div class="app-list">
+                  <div class="app-list-title">Zovio AI Studio</div>
+                  <div class="list-row active">
+                    <div class="ava cobalt">AI</div>
+                    <div class="lr-txt"><div class="lr-name">Gemini 3.8 Flash</div><div class="lr-sub">Ready · Built-in quota</div></div>
+                  </div>
+                  <div class="list-row">
+                    <div class="ava">CL</div>
+                    <div class="lr-txt"><div class="lr-name">Smart Calendar</div><div class="lr-sub">Auto date extraction</div></div>
+                  </div>
+                </div>
+                <div class="app-canvas">
+                  <div class="canvas-head">
+                    <span class="canvas-peer">Chat Assistant &amp; Document Explain</span>
+                    <span class="canvas-tag"><span class="live-dot"></span> Gemini 3.8 Flash</span>
+                  </div>
+                  <div class="ai-panel">
+                    <div class="ai-card">
+                      <h4>Key points from Q4_Architecture.pdf</h4>
+                      <p>Edge state moved to SQLite Durable Objects with automatic Backblaze B2 media fallback, server-verified Firebase auth, and replay-protected billing checks.</p>
+                    </div>
+                    <div class="ai-chips">
+                      <span class="ai-chip">Sounds good, let's lock 4:00 PM</span>
+                      <span class="ai-chip">I reviewed the PDF — ready to ship</span>
+                      <span class="ai-chip">Can we check the Android build first?</span>
+                    </div>
+                  </div>
+                  <div class="composer-mock">
+                    <span>Ask Zovio AI or insert a clean reply</span>
+                    <span class="keycap">Send</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
-          <div class="mock-body">
-            <div class="mock-sidebar">
-              <div class="brand-logo" style="width:34px;height:34px;overflow:hidden;padding:0;">
-                <img src="/logo-64.png" width="34" height="34" style="border-radius:8px;" alt="Zovio">
+
+          <!-- Paired Android Phone Companion (Updates in Sync with Active Scene) -->
+          <div class="phone-companion" id="phoneCompanion" aria-hidden="true">
+            <div class="phone-screen">
+              <div class="phone-bar">
+                <span>10:42</span>
+                <span>Zovio Android</span>
               </div>
-              <div class="mock-sidebar-icon active">💬</div>
-              <div class="mock-sidebar-icon">📞</div>
-              <div class="mock-sidebar-icon">⭕</div>
-              <div class="mock-sidebar-icon">📢</div>
-              <div class="mock-sidebar-icon">📁</div>
-            </div>
-            <div class="mock-list">
-              <div style="font-weight:700;font-size:16px;margin-bottom:6px;">Zovio Chats</div>
-              <div class="mock-chat-row active">
-                <div class="mock-avatar" style="background:linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);">AT</div>
-                <div>
-                  <div style="font-weight:700;font-size:13px;color:#fff;">Alex Turner</div>
-                  <div style="font-size:11.5px;color:#94a3b8;">Meeting code: meet-772 🚀</div>
-                </div>
+              <div class="phone-title" id="phoneSceneTitle">Sourav M.</div>
+              <div id="phoneSceneBody" style="display:flex;flex-direction:column;gap:8px;font-size:11.5px;color:var(--text-1);">
+                <div style="padding:8px 10px;border-radius:10px;background:rgba(24,31,48,0.85);border:1px solid var(--hairline);color:var(--text-0);">Q4_Architecture.pdf · 1.4 MB</div>
+                <div style="padding:8px 10px;border-radius:10px;background:#2563eb;color:#fff;align-self:flex-end;">Reviewed it right inside chat.</div>
               </div>
-              <div class="mock-chat-row">
-                <div class="mock-avatar" style="background:linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);">EC</div>
-                <div>
-                  <div style="font-weight:700;font-size:13px;color:#fff;">Engineering Core</div>
-                  <div style="font-size:11.5px;color:#94a3b8;">Pushed latest build updates</div>
-                </div>
-              </div>
-              <div class="mock-chat-row">
-                <div class="mock-avatar" style="background:linear-gradient(135deg, #10b981 0%, #06b6d4 100%);">⭐</div>
-                <div>
-                  <div style="font-weight:700;font-size:13px;color:#fff;">Saved Messages</div>
-                  <div style="font-size:11.5px;color:#94a3b8;">Encrypted vault notes</div>
-                </div>
+              <div class="phone-sync-note">
+                <span class="live-dot"></span>
+                <span>Synced with Windows</span>
               </div>
             </div>
-            <div class="mock-main">
-              <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.06);padding-bottom:12px;">
-                <div style="font-weight:700;font-size:14px;">Alex Turner &bull; Active Now</div>
-                <div style="display:flex;gap:10px;">
-                  <span style="background:rgba(34,197,94,0.15);color:#4ade80;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;">WebRTC 1080p60 Active</span>
-                </div>
-              </div>
-              <div style="padding:20px 0;">
-                <div class="mock-bubble in">Hey! Did you check out the new Zovio Calls WebRTC latency? It's under 40ms with AI noise suppression! 🎧</div>
-                <div class="mock-bubble out">Yes! And screensharing system audio is crystal clear. Love the new native Windows UI! ⚡</div>
-                <div class="mock-bubble in" style="background:rgba(124,92,255,0.1);border:1px solid rgba(124,92,255,0.25);">
-                  <div style="font-size:11px;color:#a78bfa;font-weight:700;margin-bottom:3px;">🌐 Translated from Japanese:</div>
-                  "Everything runs super smooth without browser lag!"
-                </div>
-              </div>
-              <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;color:#64748b;font-size:13px;">
-                <span>Type an encrypted message...</span>
-                <span style="color:#a78bfa;">🔒 AES-256-GCM</span>
-              </div>
-            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quiet Spec Figures Strip -->
+      <div class="metrics-strip" data-reveal>
+        <div class="metric">
+          <span class="metric-val" data-count="256" data-suffix="-bit">256-bit</span>
+          <span class="metric-lbl">AES-GCM client-side encryption</span>
+        </div>
+        <div class="metric">
+          <span class="metric-val" data-count="60" data-suffix=" fps">60 fps</span>
+          <span class="metric-lbl">Native 1080p WebRTC screen share</span>
+        </div>
+        <div class="metric">
+          <span class="metric-val" data-count="2" data-suffix=" GB">2 GB</span>
+          <span class="metric-lbl">Encrypted chunked file transfers</span>
+        </div>
+        <div class="metric">
+          <span class="metric-val" data-count="14" data-prefix="< " data-suffix=" ms">&lt; 14 ms</span>
+          <span class="metric-lbl">Global Cloudflare edge routing</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Modules Bento -->
+    <section class="section" id="modules">
+      <div class="section-head" data-reveal>
+        <span class="section-kicker">Modules</span>
+        <h2 class="section-title">Built as one system, not five disconnected tabs</h2>
+        <p class="section-sub">Every conversation, call room, channel broadcast, note, and whiteboard shares the same encrypted identity across your devices.</p>
+      </div>
+
+      <div class="bento">
+        <article class="glass-card span-7" data-reveal>
+          <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+          <h3>ZovioChats and inline PDF previews</h3>
+          <p>Direct messages, groups, voice notes, GIPHY reactions, and encrypted file transfers. Download any PDF or document to inspect it right inside the conversation without switching apps.</p>
+          <span class="card-foot">Chat Lock PIN · Per-chat encryption keys</span>
+        </article>
+
+        <article class="glass-card span-5" data-reveal style="transition-delay:60ms">
+          <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></div>
+          <h3>ZovioCalls and room codes</h3>
+          <p>Start direct voice or video calls, or share a 10-letter meeting code for multi-device sessions with picture-in-picture support.</p>
+          <span class="card-foot">WebRTC P2P · Native Windows capture</span>
+        </article>
+
+        <article class="glass-card span-4" data-reveal>
+          <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></div>
+          <h3>ZovioSpace</h3>
+          <p>Structured notes with checklists and tables, timed tasks, calendar events, and an infinite whiteboard with corner-resizable text boxes.</p>
+          <span class="card-foot">Encrypted personal vault</span>
+        </article>
+
+        <article class="glass-card span-4" data-reveal style="transition-delay:60ms">
+          <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg></div>
+          <h3>ZovioCasts and Status</h3>
+          <p>Publish broadcast channels with real-time admin promotion alongside 24-hour photo and text status updates with granular contact privacy.</p>
+          <span class="card-foot">Live WebSocket admin sync</span>
+        </article>
+
+        <article class="glass-card span-4" data-reveal style="transition-delay:120ms">
+          <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/></svg></div>
+          <h3>Zovio AI Studio</h3>
+          <p>Draft clean, ready-to-send chat replies, summarize long threads or PDFs, and pull dates straight into your ZovioSpace calendar with Gemini 3.8 Flash.</p>
+          <span class="card-foot">Built-in server quota · Zero setup</span>
+        </article>
+      </div>
+    </section>
+
+    <!-- Sticky Interactive Architecture & Security Story -->
+    <section class="section" id="architecture">
+      <div class="section-head" data-reveal>
+        <span class="section-kicker">Architecture and security</span>
+        <h2 class="section-title">Engineered for privacy from key exchange to checkout</h2>
+      </div>
+
+      <div class="story-grid">
+        <div class="story-steps" id="storySteps">
+          <div class="story-step active" data-story="0" data-reveal>
+            <span class="story-step-num">01</span>
+            <h3>Ephemeral QR device pairing</h3>
+            <p>Your Android phone holds your primary identity. Linking Windows performs an ephemeral ECDH key exchange over QR so private vault keys never travel in plaintext.</p>
+          </div>
+          <div class="story-step" data-story="1" data-reveal style="transition-delay:60ms">
+            <span class="story-step-num">02</span>
+            <h3>Cloudflare Workers and durable SQLite</h3>
+            <p>WebSockets, encrypted metadata, and workspace sync run on Cloudflare's global edge with strict server-verified Firebase authentication and membership checks.</p>
+          </div>
+          <div class="story-step" data-story="2" data-reveal style="transition-delay:120ms">
+            <span class="story-step-num">03</span>
+            <h3>Cryptographically verified billing</h3>
+            <p>Every plan upgrade validates Razorpay HMAC-SHA256 signatures, cross-checks live payment status and INR amounts, and records consumed payment IDs to block replay attacks.</p>
+          </div>
+        </div>
+
+        <div class="story-visual" data-reveal>
+          <div class="story-vis-head">
+            <span id="svTitle">01 · QR Device Pairing</span>
+            <span style="color:var(--positive);display:inline-flex;align-items:center;gap:6px;"><span class="live-dot"></span> Verified</span>
+          </div>
+          <div class="story-vis-body" id="svBody">
+            <div class="sv-row"><span>Key exchange</span><span class="sv-code">ECDH P-256 Ephemeral</span></div>
+            <div class="sv-row"><span>Vault cipher</span><span class="sv-code">AES-256-GCM</span></div>
+            <div class="sv-row"><span>Session lifetime</span><span class="sv-code">300 s pairing window</span></div>
+            <div class="sv-row"><span>Device revocation</span><span class="sv-code">Instant remote unlink</span></div>
+          </div>
+          <div style="font-family:var(--mono);font-size:11.5px;color:var(--text-2);padding-top:12px;border-top:1px solid var(--hairline);">
+            Select a step to inspect its verification pipeline
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Core App Summary & Feature Breakdown -->
-    <section id="features">
-      <div class="section-head">
-        <span class="section-badge">Cross-Platform &bull; Android &amp; Windows</span>
-        <h2 class="section-title">Everything In One Encrypted Suite</h2>
-        <p class="section-sub">
-          Your Android phone acts as your primary zero-knowledge hub. Link your Windows desktop by scanning a QR code and keep chats, calls, statuses, and workspace synced over the cloud and local WiFi.
-        </p>
-      </div>
-
-      <div class="features-grid" id="modules">
-        <!-- Feature 1: Zovio Chats -->
-        <div class="feature-card">
-          <div class="f-icon-wrap" style="color:#7c5cff;">💬</div>
-          <h3>ZovioChats &amp; Voice Notes</h3>
-          <p>
-            End-to-end encrypted direct &amp; group chats with rich formatting (bold, italic, bullet lists), crisp waveform voice notes, circular upload progress rings, in-chat message search, and live translation.
-          </p>
-          <div class="pill-list">
-            <span class="pill">AES-256 E2EE</span>
-            <span class="pill">Waveform Voice</span>
-            <span class="pill">QR WiFi Sync</span>
-            <span class="pill">Live Translator</span>
-          </div>
+    <!-- Final Download CTA -->
+    <section class="section" id="downloads">
+      <div class="install-panel" data-reveal>
+        <div class="install-copy">
+          <h2>Install Zovio 1.1.32</h2>
+          <p>Native installers for Windows 10/11 and Android 8.0+. Future web and feature updates load live inside the app automatically.</p>
         </div>
-
-        <!-- Feature 2: Zovio Calls & Unified Meet -->
-        <div class="feature-card">
-          <div class="f-icon-wrap" style="color:#a855f7;">📞</div>
-          <h3>ZovioCalls &amp; Android PiP</h3>
-          <p>
-            1-on-1 voice/video calls, instant rooms, and scheduled calls with Opus FEC clarity, ringing/online awareness, smart audio output switcher, and native Android Picture-in-Picture overlay.
-          </p>
-          <div class="pill-list">
-            <span class="pill">Opus FEC HD</span>
-            <span class="pill">Android PiP</span>
-            <span class="pill">Join with Code</span>
-            <span class="pill">Call Notifications</span>
-          </div>
+        <div class="hero-actions" style="margin-bottom:0;">
+          <a href="/download/Zovio_Setup.exe?v=1.1.32" download="Zovio_Setup.exe" class="btn btn-primary btn-lg">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Windows .exe (85 MB)</span>
+          </a>
+          <a href="/download/Zovio.apk?v=1.1.32" download="Zovio.apk" class="btn btn-secondary btn-lg">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Android .apk (17 MB)</span>
+          </a>
         </div>
-
-        <!-- Feature 3: Native Screen Share -->
-        <div class="feature-card">
-          <div class="f-icon-wrap" style="color:#3b82f6;">🖥️</div>
-          <h3>Native Screen Sharing</h3>
-          <p>
-            Share your entire display or application windows from Windows at 60 FPS with system audio, or stream live from Android with MediaProjection foreground service support.
-          </p>
-          <div class="pill-list">
-            <span class="pill">60 FPS Fluid</span>
-            <span class="pill">App Window Picker</span>
-            <span class="pill">System Audio</span>
-            <span class="pill">Android Cast</span>
-          </div>
-        </div>
-
-        <!-- Feature 4: Zovio Status -->
-        <div class="feature-card">
-          <div class="f-icon-wrap" style="color:#22c55e;">⭕</div>
-          <h3>ZovioStatus (24h Stories)</h3>
-          <p>
-            Instagram-inspired full-screen story studio with pinch-to-resize gestures, custom text styles &amp; gradients, photo stickers, mentions, locations, and granular friend privacy controls.
-          </p>
-          <div class="pill-list">
-            <span class="pill">Pinch Gestures</span>
-            <span class="pill">Story Studio</span>
-            <span class="pill">Privacy Lists</span>
-            <span class="pill">View Receipts</span>
-          </div>
-        </div>
-
-        <!-- Feature 5: Zovio Casts -->
-        <div class="feature-card">
-          <div class="f-icon-wrap" style="color:#ec4899;">📢</div>
-          <h3>ZovioCasts (Channels)</h3>
-          <p>
-            Broadcast announcement channels for creators and communities. Claim custom handles (@username), customize branding logos, post rich broadcasts, and engage followers.
-          </p>
-          <div class="pill-list">
-            <span class="pill">Public Handles</span>
-            <span class="pill">Custom Logos</span>
-            <span class="pill">Broadcasts</span>
-            <span class="pill">Admin Controls</span>
-          </div>
-        </div>
-
-        <!-- Feature 6: Zovio Space -->
-        <div class="feature-card">
-          <div class="f-icon-wrap" style="color:#eab308;">📁</div>
-          <h3>ZovioSpace &amp; Whiteboard</h3>
-          <p>
-            Mobile-first infinite Whiteboard with live WYSIWYG text editor, sticky notes &amp; charts, Kanban tasks, Calendar views, Markdown Notes, and 2GB encrypted Vault uploads.
-          </p>
-          <div class="pill-list">
-            <span class="pill">Touch Whiteboard</span>
-            <span class="pill">Kanban Tasks</span>
-            <span class="pill">2GB Vault</span>
-            <span class="pill">Calendar &amp; Notes</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Support & Star on GitHub -->
-    <section class="github-section" id="github">
-      <div class="github-info">
-        <img src="https://github.com/NotSubhan77.png" alt="Developer" class="github-avatar" onerror="this.src='/zovio_logo.png'">
-        <div class="github-text">
-          <h3>Support Zovio on GitHub</h3>
-          <p>
-            An open source project maintained at <b>@NotSubhan77</b>. If you enjoy Zovio or find it helpful, please consider starring the repository on GitHub! It helps more developers discover the project and drives new feature updates.
-          </p>
-        </div>
-      </div>
-      <div class="github-actions">
-        <a href="https://github.com/NotSubhan77/fireupp-backend" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="font-size:15px;padding:14px 24px;">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-            <path d="M12 .587l3.668 7.431 8.2 1.192-5.934 5.784 1.399 8.165-7.333-3.856-7.333 3.856 1.399-8.165-5.934-5.784 8.2-1.192zm0 5.702l-2.223 4.502-4.968.723 3.595 3.504-.848 4.947 4.444-2.336 4.444 2.336-.848-4.947 3.595-3.504-4.968-.723z"/>
-          </svg>
-          <span>Star Repository</span>
-        </a>
-        <a href="https://github.com/NotSubhan77" target="_blank" rel="noopener noreferrer" class="btn btn-github" style="font-size:14px;">
-          <span>Follow on GitHub</span>
-        </a>
-      </div>
-    </section>
-
-    <!-- Feedback, Feature Requests & Bug Reporting Section -->
-    <section class="contact-section" id="feedback">
-      <span class="section-badge" style="color:#a855f7;">Developer Contact & Feedback</span>
-      <h2 class="section-title">Have Feedback, Feature Ideas, or Found a Bug?</h2>
-      <p class="section-sub" style="max-width:680px;margin:0 auto;">
-        I am continuously improving Zovio. Whether you want to report an issue, request a cool new feature, or share your thoughts, reach out directly via email!
-      </p>
-
-      <div class="contact-grid">
-        <!-- Bug Report Card -->
-        <a href="mailto:notsubhan777@gmail.com?subject=Zovio%20Bug%20Report&body=Hi%2C%0A%0AI%20encountered%20an%20issue%20in%20Zovio%3A%0A%0A-%20What%20happened%3A%20%0A-%20Steps%20to%20reproduce%3A%20%0A-%20OS%20Version%3A%20Windows%2010%2F11%0A%0AThanks!" class="contact-card">
-          <div>
-            <div style="font-size:32px;margin-bottom:12px;">🐛</div>
-            <h4>Report an Issue / Bug</h4>
-            <p>Encountered a problem or visual glitch? Let me know the steps and I'll investigate and fix it.</p>
-          </div>
-          <div class="contact-card-btn">
-            <span>Send Bug Report &rarr;</span>
-          </div>
-        </a>
-
-        <!-- Feature Request Card -->
-        <a href="mailto:notsubhan777@gmail.com?subject=Zovio%20Feature%20Request&body=Hi%2C%0A%0AI%20have%20an%20idea%20for%20a%20new%20feature%20in%20Zovio%3A%0A%0A-%20Feature%20Idea%3A%20%0A-%20Why%20it%20would%20be%20useful%3A%20%0A%0ACheers!" class="contact-card">
-          <div>
-            <div style="font-size:32px;margin-bottom:12px;">💡</div>
-            <h4>Request a New Feature</h4>
-            <p>Have an awesome idea or integration you'd love to see in Zovio? Send over your proposal.</p>
-          </div>
-          <div class="contact-card-btn">
-            <span>Request Feature &rarr;</span>
-          </div>
-        </a>
-
-        <!-- General Feedback Card -->
-        <a href="mailto:notsubhan777@gmail.com?subject=Zovio%20General%20Feedback&body=Hi%2C%0A%0AHere%20are%20my%20thoughts%20on%20using%20Zovio%3A%0A%0A-%20Feedback%3A%20%0A%0AGreat%20work!" class="contact-card">
-          <div>
-            <div style="font-size:32px;margin-bottom:12px;">💬</div>
-            <h4>General Feedback & Thoughts</h4>
-            <p>Tell me what you love about Zovio, how you use it, or ways to make the desktop experience even better.</p>
-          </div>
-          <div class="contact-card-btn">
-            <span>Send Feedback &rarr;</span>
-          </div>
-        </a>
-      </div>
-
-      <div style="margin-top:20px;">
-        <div style="font-size:14px;color:var(--text-muted);margin-bottom:8px;">Or copy developer email directly:</div>
-        <div class="email-box">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#a855f7" stroke-width="2">
-            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
-            <polyline points="22,6 12,13 2,6"/>
-          </svg>
-          <span class="email-address" id="emailVal">notsubhan777@gmail.com</span>
-          <button type="button" class="copy-btn" id="copyEmailBtn">Copy Email</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Final CTA Download Banner -->
-    <section class="final-cta">
-      <h2>Get Zovio On Phone &amp; Desktop</h2>
-      <p style="font-size:16px;color:var(--text-muted);max-width:580px;margin:0 auto 28px;">
-        Start on Android as your primary encrypted device, then scan the QR code on Windows for seamless multi-device sync, zero-lag calls, and live workspace collaboration.
-      </p>
-      <div class="hero-cta" style="margin-bottom:0">
-        <a href="/download/Zovio.apk?v=1.1.24" download="Zovio.apk" class="btn btn-android btn-lg">
-          <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor">
-            <path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24a11.43 11.43 0 0 0-8.94 0L5.65 5.67c-.19-.28-.54-.37-.83-.22-.3.16-.42.54-.26.85l1.84 3.18C4.07 10.75 2.54 13.06 2.2 15.8h19.6c-.34-2.74-1.87-5.05-4.2-6.32zM7 13.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm10 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/>
-          </svg>
-          <span>Download Android APK (17 MB)</span>
-        </a>
-        <a href="/download/Zovio_Setup.exe?v=1.1.24" download="Zovio_Setup.exe" class="btn btn-primary btn-lg">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="7 10 12 15 17 10"/>
-            <line x1="12" y1="15" x2="12" y2="3"/>
-          </svg>
-          <span>Download Windows Setup (85 MB)</span>
-        </a>
-      </div>
-      <div style="font-size:12.5px;color:#64748b;margin-top:16px;">
-        Android 8.0+ (arm64 / universal APK) &bull; Windows 10 &amp; 11 (64-bit) &bull; v1.1.24
       </div>
     </section>
   </main>
 
-  <!-- Footer -->
   <footer class="site-footer">
-    <div class="container">
+    <div class="container footer-inner">
+      <span>Zovio · Version 1.1.32 · zovioo.pages.dev</span>
       <div class="footer-links">
-        <a href="#features">Features</a>
-        <a href="#modules">Modules</a>
-        <a href="/privacy.html">Privacy Policy</a>
-        <a href="/terms.html">Terms of Service</a>
-        <a href="https://github.com/NotSubhan77/fireupp-backend" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
-        <a href="mailto:notsubhan777@gmail.com">Contact Developer</a>
+        <a href="https://github.com/NotSubhan77/Zovio" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="mailto:mahapatrasubhan07@gmail.com">Contact</a>
       </div>
-      <p>&copy; 2026 Zovio &bull; Open Source Project (<a href="https://github.com/NotSubhan77" target="_blank" rel="noopener noreferrer" style="color:#a78bfa;text-decoration:none;">@NotSubhan77</a>).</p>
-      <p style="font-size:12px;color:#475569;margin-top:6px;">End-to-End Encrypted &bull; WebRTC P2P &bull; HD Screen Share &bull; Private & Secure</p>
     </div>
   </footer>
 
   <script>
-    // 1-Click Copy Developer Email
-    const copyBtn = document.getElementById('copyEmailBtn');
-    const emailVal = document.getElementById('emailVal');
+    (() => {
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    if (copyBtn && emailVal) {
-      copyBtn.addEventListener('click', () => {
-        navigator.clipboard.writeText('notsubhan777@gmail.com').then(() => {
-          const orig = copyBtn.innerText;
-          copyBtn.innerText = 'Copied! ✓';
-          copyBtn.style.background = '#22c55e';
-          copyBtn.style.color = '#fff';
-          setTimeout(() => {
-            copyBtn.innerText = orig;
-            copyBtn.style.background = '';
-            copyBtn.style.color = '';
-          }, 2000);
-        }).catch(() => {
-          window.location.href = 'mailto:notsubhan777@gmail.com';
+      // 1. Scroll progress hairline + header elevation + subtle Apple scroll-driven product stage reveal
+      const header = document.getElementById('siteHeader');
+      const railFill = document.getElementById('scrollRailFill');
+      const stageComposite = document.getElementById('stageComposite');
+      const phoneCompanion = document.getElementById('phoneCompanion');
+
+      let ticking = false;
+      function onScrollFrame() {
+        ticking = false;
+        const y = window.scrollY || 0;
+        const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        const progress = Math.min(1, Math.max(0, y / maxScroll));
+
+        if (header) header.classList.toggle('is-scrolled', y > 24);
+        if (railFill) railFill.style.transform = `scaleX(${progress.toFixed(4)})`;
+
+        if (!reducedMotion && stageComposite && window.innerWidth > 980) {
+          const rect = stageComposite.getBoundingClientRect();
+          const vh = window.innerHeight || 900;
+          // Smoothly settle from subtle 5deg tilt & 0.96 scale into crisp 0deg & 1.0 scale as it enters center viewport
+          const enter = Math.min(1, Math.max(0, (vh - rect.top) / (vh * 0.72)));
+          const eased = 1 - Math.pow(1 - enter, 3);
+          const rotX = (1 - eased) * 5.2;
+          const sc = 0.955 + eased * 0.045;
+          stageComposite.style.transform = `rotateX(${rotX.toFixed(2)}deg) scale(${sc.toFixed(4)})`;
+          if (phoneCompanion) {
+            const floatY = (1 - eased) * 18;
+            phoneCompanion.style.transform = `translateY(${floatY.toFixed(1)}px)`;
+          }
+        }
+      }
+      window.addEventListener('scroll', () => {
+        if (!ticking) {
+          ticking = true;
+          requestAnimationFrame(onScrollFrame);
+        }
+      }, { passive: true });
+      onScrollFrame();
+
+      // 2. Choreographed Scroll Reveals + Smooth Metric Count-Up
+      const revealEls = document.querySelectorAll('[data-reveal]');
+      if (reducedMotion || !('IntersectionObserver' in window)) {
+        revealEls.forEach(el => el.classList.add('in-view'));
+      } else {
+        const io = new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            entry.target.classList.add('in-view');
+            entry.target.querySelectorAll('[data-count]').forEach(animateMetric);
+            io.unobserve(entry.target);
+          }
+        }, { threshold: 0.14, rootMargin: '0px 0px -40px 0px' });
+        revealEls.forEach(el => io.observe(el));
+      }
+
+      function animateMetric(el) {
+        if (el.dataset.counted) return;
+        el.dataset.counted = '1';
+        const target = Number(el.dataset.count || 0);
+        const prefix = el.dataset.prefix || '';
+        const suffix = el.dataset.suffix || '';
+        const dur = 680;
+        const start = performance.now();
+        function step(ts) {
+          const p = Math.min(1, (ts - start) / dur);
+          const ease = 1 - Math.pow(1 - p, 3);
+          const val = Math.round(target * ease);
+          el.textContent = `${prefix}${val}${suffix}`;
+          if (p < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      }
+
+      // 3. Interactive 4-Mode Product Stage Switcher + Synced Android Companion
+      const switcher = document.getElementById('stageSwitcher');
+      const pillBg = document.getElementById('stagePillBg');
+      const tabs = Array.from(document.querySelectorAll('.stage-tab'));
+      const panels = Array.from(document.querySelectorAll('[data-scene-panel]'));
+      const phoneTitle = document.getElementById('phoneSceneTitle');
+      const phoneBody = document.getElementById('phoneSceneBody');
+
+      const phoneScenes = {
+        chats: {
+          title: 'Sourav M.',
+          html: '<div style="padding:8px 10px;border-radius:10px;background:rgba(24,31,48,0.85);border:1px solid var(--hairline);color:var(--text-0);">Q4_Architecture.pdf · 1.4 MB</div><div style="padding:8px 10px;border-radius:10px;background:#2563eb;color:#fff;align-self:flex-end;">Reviewed it right inside chat.</div>'
+        },
+        calls: {
+          title: 'Room zvx-4912-kmp',
+          html: '<div style="padding:12px 10px;border-radius:10px;background:rgba(24,31,48,0.85);border:1px solid var(--hairline);color:var(--text-0);text-align:center;">Live WebRTC Call<br><span style="font-family:var(--mono);font-size:10.5px;color:var(--positive);">04:18 · 1080p60</span></div>'
+        },
+        space: {
+          title: 'Architecture Board',
+          html: '<div style="padding:10px;border-radius:10px;background:rgba(24,31,48,0.85);border:1.5px solid #3b82f6;color:var(--text-0);">Edge SQLite + B2 Sync</div><div style="padding:8px 10px;border-radius:10px;background:rgba(254,240,138,0.14);border:1px solid rgba(250,204,21,0.28);color:var(--text-0);">Verify QR handoff</div>'
+        },
+        ai: {
+          title: 'Zovio AI Studio',
+          html: '<div style="padding:9px 10px;border-radius:10px;background:rgba(24,31,48,0.85);border:1px solid var(--hairline);color:var(--text-0);">Gemini 3.8 Flash</div><div style="padding:8px 10px;border-radius:10px;background:rgba(59,130,246,0.16);border:1px solid rgba(59,130,246,0.3);color:var(--text-0);">Sounds good, let\'s lock 4:00 PM</div>'
+        }
+      };
+
+      function movePill(btn) {
+        if (!pillBg || !switcher || !btn) return;
+        const sRect = switcher.getBoundingClientRect();
+        const bRect = btn.getBoundingClientRect();
+        const left = bRect.left - sRect.left + switcher.scrollLeft - 4;
+        pillBg.style.width = `${bRect.width}px`;
+        pillBg.style.transform = `translateX(${left}px)`;
+      }
+
+      function activateScene(name) {
+        const activeBtn = tabs.find(t => t.dataset.scene === name) || tabs[0];
+        tabs.forEach(t => {
+          const on = t === activeBtn;
+          t.classList.toggle('active', on);
+          t.setAttribute('aria-selected', String(on));
         });
+        panels.forEach(p => p.classList.toggle('active', p.dataset.scenePanel === name));
+        movePill(activeBtn);
+        if (phoneScenes[name] && phoneTitle && phoneBody) {
+          phoneTitle.textContent = phoneScenes[name].title;
+          phoneBody.innerHTML = phoneScenes[name].html;
+        }
+      }
+
+      tabs.forEach(t => t.addEventListener('click', () => activateScene(t.dataset.scene)));
+      window.addEventListener('resize', () => {
+        const cur = tabs.find(t => t.classList.contains('active')) || tabs[0];
+        movePill(cur);
       });
-    }
+      requestAnimationFrame(() => movePill(tabs[0]));
+
+      // 4. Interactive Architecture Story Switcher
+      const storyData = [
+        {
+          title: '01 · QR Device Pairing',
+          rows: [
+            ['Key exchange', 'ECDH P-256 Ephemeral'],
+            ['Vault cipher', 'AES-256-GCM'],
+            ['Session lifetime', '300 s pairing window'],
+            ['Device revocation', 'Instant remote unlink']
+          ]
+        },
+        {
+          title: '02 · Edge Workers & SQLite',
+          rows: [
+            ['Compute runtime', 'Cloudflare Workers Edge'],
+            ['Durable persistence', 'SQLite Durable Objects'],
+            ['Auth verification', 'Google Identity Toolkit'],
+            ['Media fallback', 'Encrypted Backblaze B2']
+          ]
+        },
+        {
+          title: '03 · Hardened Billing Pipeline',
+          rows: [
+            ['Signature check', 'HMAC-SHA256 Timing-Safe'],
+            ['Amount & currency', 'Live Razorpay API Cross-Check'],
+            ['Replay protection', 'SQLite consumed_payments'],
+            ['Account binding', 'Verified uid + plan_id']
+          ]
+        }
+      ];
+
+      const storySteps = Array.from(document.querySelectorAll('.story-step'));
+      const svTitle = document.getElementById('svTitle');
+      const svBody = document.getElementById('svBody');
+
+      function selectStory(idx) {
+        const data = storyData[idx];
+        if (!data || !svTitle || !svBody) return;
+        storySteps.forEach((el, i) => el.classList.toggle('active', i === idx));
+        svBody.classList.add('is-swapping');
+        setTimeout(() => {
+          svTitle.textContent = data.title;
+          svBody.innerHTML = data.rows
+            .map(([k, v]) => `<div class="sv-row"><span>${k}</span><span class="sv-code">${v}</span></div>`)
+            .join('');
+          svBody.classList.remove('is-swapping');
+        }, 160);
+      }
+      storySteps.forEach(step => {
+        step.addEventListener('click', () => selectStory(Number(step.dataset.story || 0)));
+      });
+
+      // 5. Subtle Neutral Optical Sheen Tracking on Liquid-Glass Cards
+      if (!reducedMotion) {
+        document.querySelectorAll('.glass-card').forEach(card => {
+          card.addEventListener('pointermove', (e) => {
+            const r = card.getBoundingClientRect();
+            card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+            card.style.setProperty('--my', `${e.clientY - r.top}px`);
+          });
+        });
+      }
+    })();
   </script>
 </body>
 </html>

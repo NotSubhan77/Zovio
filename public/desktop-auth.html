@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sign in to Zovio Desktop</title>
 <link rel="icon" type="image/png" href="/zovio_logo.png">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <style>
@@ -113,8 +114,12 @@
     .spinner {
       width: 18px;
       height: 18px;
+      min-width: 18px;
+      min-height: 18px;
+      flex-shrink: 0;
+      aspect-ratio: 1 / 1;
       border: 2.5px solid rgba(255, 255, 255, 0.2);
-      border-top-color: #ff8c00;
+      border-top-color: #3b82f6;
       border-radius: 50%;
       animation: spin 0.8s linear infinite;
     }
@@ -132,15 +137,15 @@
       padding: 13px 18px;
       border-radius: 12px;
       border: none;
-      background: linear-gradient(135deg, #7c5cff 0%, #ff5c8a 100%);
+      background: #2563eb;
       color: #ffffff;
       font-size: 14.5px;
       font-weight: 700;
       cursor: pointer;
       text-decoration: none;
       text-align: center;
-      box-shadow: 0 4px 16px rgba(124, 92, 255, 0.4);
-      transition: all 0.2s ease;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28);
+      transition: background-color 0.16s ease, transform 0.16s ease;
     }
     .primary-btn:hover {
       opacity: 0.94;
@@ -219,11 +224,13 @@
     };
 
     let _fbReady = null;
+    let _googleClientId = '438704653281-aqlmjrc40qt3isdtvaeq0fkp45hhcevf.apps.googleusercontent.com';
     async function ensureFirebaseInit() {
       if (_fbReady) return _fbReady;
       _fbReady = (async () => {
         try {
           const cfg = await fetch('/api/config').then(r => r.json()).catch(() => ({}));
+          if (cfg?.googleClientId) _googleClientId = cfg.googleClientId;
           if (cfg?.firebase?.apiKey) Object.assign(fbConfig, cfg.firebase);
           if (cfg?.sameOriginFirebaseAuth) {
             window.__zovioSameOriginAuth = true;
@@ -244,15 +251,15 @@
     const emailHint = urlParams.get('email') || '';
 
     if (action === 'delete') {
-      document.title = 'Confirm Fireupp Account Deletion';
+      document.title = 'Confirm Zovio Account Deletion';
       const h1 = document.querySelector('h1');
       if (h1) h1.innerText = 'Confirm Account Deletion';
       const sub = document.getElementById('subtitleText');
-      if (sub) sub.innerText = 'Authenticate your Google account to confirm permanent deletion of your Fireupp account.';
+      if (sub) sub.innerText = 'Authenticate your Google account to confirm permanent deletion of your Zovio account.';
       const loginBtnText = document.querySelector('#loginBtn span');
       if (loginBtnText) loginBtnText.innerText = 'Verify with Google to Delete Account';
       const openDesktopBtn = document.getElementById('openDesktopBtn');
-      if (openDesktopBtn) openDesktopBtn.innerText = 'Return to Fireupp Desktop';
+      if (openDesktopBtn) openDesktopBtn.innerText = 'Return to Zovio';
     } else if (action === 'drive') {
       document.title = 'Connect Google Drive Backup — Zovio';
       const h1 = document.querySelector('h1');
@@ -335,25 +342,35 @@
       }
 
       const deepLink = `zovio://auth?data=${encodeURIComponent(JSON.stringify({ ...payload, action }))}`;
+      const isAndroid = /Android/i.test(navigator.userAgent || '');
+      const androidIntentLink = `intent://auth?data=${encodeURIComponent(JSON.stringify({ ...payload, action }))}#Intent;scheme=zovio;package=app.zovio.mobile;end`;
+      const returnHref = isAndroid ? androidIntentLink : deepLink;
 
       if (action === 'delete') {
-        setStatus(`Verified as ${user.email}! Account deletion in progress...`, 'success');
+        setStatus(`Verified as ${user.email}. Confirming account deletion…`, 'success');
         subtitleText.innerText = 'Zovio is now confirming your account deletion.';
       } else if (action === 'drive') {
-        setStatus(`Google Drive connected for ${user.email}!`, 'success');
-        subtitleText.innerText = 'Encrypted backup permission saved. Returning to Zovio...';
+        setStatus(`Google Drive connected for ${user.email}`, 'success');
+        subtitleText.innerText = 'Encrypted backup permission saved. Returning to Zovio…';
       } else {
-        setStatus(`Signed in as ${user.email}!`, 'success');
-        subtitleText.innerText = 'Returning to Zovio and signing you in automatically.';
+        setStatus(`Signed in as ${user.email}`, 'success');
+        subtitleText.innerText = 'Returning to Zovio automatically…';
       }
 
-      openDesktopBtn.href = deepLink;
+      openDesktopBtn.href = returnHref;
       actionGroup.style.display = 'flex';
 
-      // Trigger deep link to return automatically to Zovio Desktop or Zovio Android
-      window.location.href = deepLink;
+      // Trigger automatic deep link without replacing the page (avoids blank white tab on Android Chrome)
+      try {
+        const a = document.createElement('a');
+        a.href = returnHref;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } catch (_) {}
 
-      startAutoCloseTimer(15);
+      startAutoCloseTimer(8);
     }
 
     function buildGoogleProvider() {
@@ -434,11 +451,66 @@
         return;
       }
 
-      if (!isMobile) {
-        setTimeout(triggerGoogleLogin, 150);
-      } else {
+      // Try Google One Tap (native zero-popup-blocker account chooser on Android Chrome & Desktop!)
+      let oneTapResolved = false;
+      const revealFallbackBtn = (msg) => {
+        if (oneTapResolved) return;
         loginBtn.style.display = 'inline-flex';
-        setStatus('Tap "Sign in with Google" above to open your Google account.', 'loading');
+        setStatus(msg || 'Select your Google account to return to Zovio', 'loading');
+      };
+
+      if (action !== 'drive' && _googleClientId) {
+        const startOneTap = () => {
+          if (!window.google?.accounts?.id) return false;
+          try {
+            window.google.accounts.id.initialize({
+              client_id: _googleClientId,
+              auto_select: action === 'login',
+              cancel_on_tap_outside: false,
+              itp_support: true,
+              use_fedcm_for_prompt: true,
+              callback: async (resp) => {
+                if (!resp?.credential) return;
+                oneTapResolved = true;
+                try {
+                  loginBtn.style.display = 'none';
+                  setStatus('Signing in with Google…', 'loading');
+                  const cred = firebase.auth.GoogleAuthProvider.credential(resp.credential);
+                  const res = await firebase.auth().signInWithCredential(cred);
+                  await finalizeGoogleAuthResult(res.user, res.credential);
+                } catch (err) {
+                  oneTapResolved = false;
+                  console.warn('[auth] One Tap handoff fallback:', err);
+                  revealFallbackBtn('Tap "Sign in with Google" above to continue');
+                }
+              }
+            });
+            window.google.accounts.id.prompt((notification) => {
+              if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+                revealFallbackBtn('Tap "Sign in with Google" above to choose your account');
+              }
+            });
+            return true;
+          } catch (_) {
+            return false;
+          }
+        };
+        if (!startOneTap()) {
+          let tries = 0;
+          const waitGsi = setInterval(() => {
+            tries++;
+            if (startOneTap()) {
+              clearInterval(waitGsi);
+            } else if (tries >= 10) {
+              clearInterval(waitGsi);
+              revealFallbackBtn('Tap "Sign in with Google" above to choose your account');
+            }
+          }, 180);
+        }
+        // Always ensure the fallback button is available after 1.5s if One Tap hasn't auto-signed in
+        setTimeout(() => revealFallbackBtn('Choose your account above or tap Sign in with Google'), 1500);
+      } else {
+        revealFallbackBtn(action === 'drive' ? 'Tap "Connect Google Drive" above to continue' : 'Tap "Sign in with Google" above to continue');
       }
     });
   </script>

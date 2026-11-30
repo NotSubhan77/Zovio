@@ -10,7 +10,7 @@ let pkgMeta = {};
 try { pkgMeta = require('../package.json') || {}; } catch {}
 
 const rawServerUrlArg = process.argv.find(a => a.startsWith('--server-url='))?.slice('--server-url='.length);
-const APP_SERVER_URL = String(rawServerUrlArg || process.env.ZOVIO_SERVER_URL || pkgMeta.zovioServerUrl || 'https://zovio-e4n.pages.dev').trim().replace(/\/+$/, '');
+const APP_SERVER_URL = String(rawServerUrlArg || process.env.ZOVIO_SERVER_URL || pkgMeta.zovioServerUrl || 'https://zovioo.pages.dev').trim().replace(/\/+$/, '');
 const isStagingMode = Boolean(
   process.argv.includes('--staging') ||
   process.env.ZOVIO_STAGING === '1' ||
@@ -724,7 +724,7 @@ ipcMain.handle('install-app-update', async () => {
 });
 
 ipcMain.handle('install-native-exe-update', async (_, downloadUrl) => {
-  const targetUrl = downloadUrl || 'https://zovio-e4n.pages.dev/download/Zovio_Setup.exe?v=' + Date.now();
+  const targetUrl = downloadUrl || 'https://zovioo.pages.dev/download/Zovio_Setup.exe?v=' + Date.now();
   const destPath = path.join(os.tmpdir(), `Zovio_Setup_Update_${Date.now()}.exe`);
 
   return new Promise((resolve) => {

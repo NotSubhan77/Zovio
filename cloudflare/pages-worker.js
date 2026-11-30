@@ -23,11 +23,12 @@ function securityHeaders(origin) {
   return {
     "Access-Control-Allow-Origin": origin || "*",
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Zovio-Gemini-Key",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Zovio-Linked-Device",
     "Vary": "Origin",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "geolocation=(self), camera=(self), microphone=(self)",
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
   };
 }
@@ -86,7 +87,7 @@ export default {
       return jsonResponse({
         ok: true,
         service: "zovio-cloudflare-pages",
-        version: env.APP_VERSION || "1.1.24",
+        version: env.APP_VERSION || "1.1.32",
         razorpayConfigured: Boolean(keyId),
         serverOrderEnabled: Boolean(keyId && keySecret),
         testMode,
@@ -109,7 +110,39 @@ export default {
       }));
     }
 
+    // 1c. Direct App Installer Downloads (`/download/Zovio.apk` from Pages Edge CDN, `/download/Zovio_Setup.exe` from GitHub Raw)
+    if (url.pathname === "/download/Zovio.apk" && request.method === "GET") {
+      const apkReq = new Request(new URL("/downloads/Zovio.apk", url.origin).toString(), { method: "GET" });
+      const apkRes = await env.ASSETS.fetch(apkReq);
+      if (apkRes && apkRes.ok) {
+        const hdrs = new Headers(apkRes.headers);
+        hdrs.set("Content-Type", "application/vnd.android.package-archive");
+        hdrs.set("Content-Disposition", 'attachment; filename="Zovio.apk"');
+        hdrs.set("Cache-Control", "public, max-age=300");
+        return new Response(apkRes.body, { status: 200, headers: hdrs });
+      }
+      return Response.redirect("https://raw.githubusercontent.com/NotSubhan77/Zovio/main/public/downloads/Zovio.apk", 302);
+    }
+    if (url.pathname === "/download/Zovio_Setup.exe" && request.method === "GET") {
+      return Response.redirect("https://raw.githubusercontent.com/NotSubhan77/Zovio/main/public/downloads/Zovio_Setup.exe", 302);
+    }
+
     // 2. Native SpendTrace-pattern Razorpay Endpoints
+    // If Pages does not hold RAZORPAY_KEY_SECRET locally, forward /api/razorpay/* to the Worker
+    // (which already has RAZORPAY_KEY_SECRET and all 22 secrets stored securely).
+    if (url.pathname.startsWith("/api/razorpay/") && !keySecret && legacyOrigin) {
+      const upstreamUrl = new URL(url.pathname + url.search, legacyOrigin);
+      const fwdHeaders = new Headers(request.headers);
+      fwdHeaders.set("x-forwarded-host", url.host);
+      fwdHeaders.set("x-forwarded-proto", url.protocol.replace(":", ""));
+      return fetch(new Request(upstreamUrl.toString(), {
+        method: request.method,
+        headers: fwdHeaders,
+        body: request.method === "GET" || request.method === "HEAD" ? undefined : request.body,
+        redirect: "manual",
+      }));
+    }
+
     if (url.pathname === "/api/razorpay/config" && request.method === "GET") {
       return jsonResponse({
         keyId,

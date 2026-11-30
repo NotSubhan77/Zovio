@@ -27505,3 +27505,1253 @@ h1, h2, h3, h4,
   color: #171717;
   border-color: rgba(23, 23, 23, 0.16);
 }
+
+
+/* ==========================================================================
+   Zovio v1.1.28 — Modern Liquid Glass & Atmospheric Optical Depth
+   Direction: Frosted optical glass over deep midnight slate (dark) and cool
+   daylight mineral paper (light). Quiet chrome, crisp 1px specular rim
+   highlights, cobalt accent, zero neon slop or decorative floating blobs.
+   ========================================================================== */
+
+:root {
+  --glass-bg: rgba(18, 22, 34, 0.56);
+  --glass-bg-strong: rgba(15, 19, 30, 0.74);
+  --glass-bg-raised: rgba(28, 34, 52, 0.62);
+  --glass-border: rgba(255, 255, 255, 0.11);
+  --glass-border-strong: rgba(255, 255, 255, 0.19);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --glass-shadow: 0 12px 36px rgba(0, 0, 0, 0.36);
+  --glass-blur: blur(22px) saturate(165%);
+}
+
+[data-theme="light"] {
+  --glass-bg: rgba(255, 255, 255, 0.66);
+  --glass-bg-strong: rgba(255, 255, 255, 0.82);
+  --glass-bg-raised: rgba(244, 247, 252, 0.76);
+  --glass-border: rgba(15, 23, 42, 0.09);
+  --glass-border-strong: rgba(15, 23, 42, 0.15);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  --glass-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+  --glass-blur: blur(22px) saturate(180%);
+}
+
+/* Rich Atmospheric Background Canvas (gives frosted liquid glass real depth to refract) */
+body {
+  background-color: #080b13;
+  background-image:
+    radial-gradient(1100px 680px at 14% -8%, rgba(37, 99, 235, 0.22), transparent 62%),
+    radial-gradient(900px 620px at 88% 12%, rgba(14, 165, 233, 0.14), transparent 60%),
+    radial-gradient(950px 700px at 52% 108%, rgba(30, 64, 175, 0.20), transparent 64%),
+    linear-gradient(180deg, #090d18 0%, #0b101d 52%, #070a12 100%);
+  background-attachment: fixed;
+}
+
+[data-theme="light"] body {
+  background-color: #eef3fa;
+  background-image:
+    radial-gradient(1000px 620px at 12% -6%, rgba(59, 130, 246, 0.16), transparent 60%),
+    radial-gradient(880px 580px at 90% 10%, rgba(14, 165, 233, 0.13), transparent 58%),
+    radial-gradient(900px 640px at 48% 108%, rgba(99, 102, 241, 0.10), transparent 64%),
+    linear-gradient(180deg, #f5f8fd 0%, #edf2fa 55%, #e8eef8 100%);
+  background-attachment: fixed;
+}
+
+/* Subtle architectural dot-grid veil for crisp optical texture behind liquid glass */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 35%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 35%, #000 35%, transparent 100%);
+}
+[data-theme="light"] body::before {
+  background-image: radial-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px);
+}
+
+/* App Shell — Liquid Glass Panels */
+.app,
+.main,
+.chat-pane,
+.ws-pane {
+  background: transparent;
+}
+
+.rail {
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-right: 1px solid var(--glass-border);
+  box-shadow: var(--glass-specular);
+}
+
+.sidebar {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-right: 1px solid var(--glass-border);
+  box-shadow: var(--glass-specular);
+}
+
+.chat-head,
+.ws-head,
+.sidebar-head {
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-bottom: 1px solid var(--glass-border);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.composer-wrap,
+.composer {
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-color: var(--glass-border-strong);
+  box-shadow: var(--glass-specular), 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+[data-theme="light"] .composer-wrap,
+[data-theme="light"] .composer {
+  box-shadow: var(--glass-specular), 0 6px 20px rgba(15, 23, 42, 0.07);
+}
+
+/* Frosted Liquid-Glass Cards, Modals, Popovers, Drawers */
+.glass-panel,
+.prof-card,
+.ws-card,
+.modal-box,
+.sg-drawer,
+.attach-menu,
+.msg-ctx-menu,
+.zai-result-card,
+.zai-hub-card,
+.zai-plan-card,
+.auth-card {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-specular), var(--glass-shadow);
+}
+
+.modal-box,
+.sg-drawer,
+.attach-menu,
+.msg-ctx-menu {
+  background: var(--glass-bg-strong);
+  border-color: var(--glass-border-strong);
+}
+
+/* Chat Bubbles — Tactile Frosted Glass (Incoming) & Crisp Cobalt Glass (Outgoing) */
+.msg.in .bubble {
+  background: var(--glass-bg-raised);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-specular), 0 4px 14px rgba(0, 0, 0, 0.16);
+}
+[data-theme="light"] .msg.in .bubble {
+  background: rgba(255, 255, 255, 0.84);
+  border-color: rgba(15, 23, 42, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+
+.msg.out .bubble {
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.92) 0%, rgba(37, 99, 235, 0.94) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 18px rgba(37, 99, 235, 0.24);
+}
+[data-theme="light"] .msg.out .bubble {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 14px rgba(37, 99, 235, 0.18);
+}
+
+/* Chat List Active Row — Subtle Specular Liquid Glass Step */
+.chat-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+[data-theme="light"] .chat-row:hover {
+  background: rgba(15, 23, 42, 0.04);
+}
+.chat-row.active {
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(59, 130, 246, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+[data-theme="light"] .chat-row.active {
+  background: rgba(37, 99, 235, 0.10);
+  border: 1px solid rgba(37, 99, 235, 0.22);
+}
+
+/* Crisp Glass Buttons & Specular Highlight */
+.btn.primary {
+  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 14px rgba(37, 99, 235, 0.24);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease, opacity 140ms ease;
+}
+.btn.primary:active {
+  transform: scale(0.97);
+}
+.btn.ghost {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-theme="light"] .btn.ghost {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(15, 23, 42, 0.10);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+.btn.ghost:active {
+  transform: scale(0.97);
+}
+
+/* Mobile Bottom Nav — Floating Liquid Glass Dock */
+@media (max-width: 760px) {
+  .rail {
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border-top: 1px solid var(--glass-border-strong);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 -8px 24px rgba(0, 0, 0, 0.24);
+  }
+}
+
+/* Fix Oval Spinner Universally */
+.spinner {
+  flex-shrink: 0 !important;
+  aspect-ratio: 1 / 1 !important;
+  box-sizing: border-box;
+  border-radius: 50% !important;
+}
+
+/* Uniform Inline SVG Alignment Helper */
+.inline-ico-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.inline-ico-pill svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+/* Microsoft Whiteboard Style Text Box & Floating Pill Toolbar */
+.ms-wb-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border-strong);
+  box-shadow: var(--glass-specular), 0 10px 28px rgba(0, 0, 0, 0.34);
+  overflow-x: auto;
+  z-index: 30;
+}
+.ms-wb-textbox {
+  position: absolute;
+  border: 1.5px solid #3b82f6;
+  border-radius: 8px;
+  padding: 4px 8px;
+  background: transparent;
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.25);
+  z-index: 20;
+}
+.ms-wb-textbox .wb-inline-text-in {
+  border: none !important;
+  outline: none !important;
+  resize: none !important;
+  overflow: hidden;
+  line-height: 1.35;
+  padding: 4px 2px;
+  border-radius: 4px;
+}
+.wb-ms-move-pill {
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 30px;
+  height: 18px;
+  border-radius: 9px;
+  background: #2563eb;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  touch-action: none;
+}
+.wb-ms-move-pill:active {
+  cursor: grabbing;
+}
+
+/* WhatsApp-Style Inline & In-App Document Preview */
+.wa-doc-card-wrap {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  background: rgba(0, 0, 0, 0.14);
+  min-width: 228px;
+  max-width: 320px;
+}
+[data-theme="light"] .wa-doc-card-wrap {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(15, 23, 42, 0.10);
+}
+.wa-doc-card-wrap .file-card {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  margin: 0;
+}
+.wa-doc-preview-strip {
+  position: relative;
+  height: 138px;
+  width: 100%;
+  overflow: hidden;
+  cursor: pointer;
+  border-bottom: 1px solid var(--glass-border);
+  background: #ffffff;
+}
+.wa-doc-preview-strip.is-text {
+  background: rgba(15, 23, 42, 0.9);
+  padding: 10px 12px;
+}
+[data-theme="light"] .wa-doc-preview-strip.is-text {
+  background: #f8fafc;
+}
+.wa-doc-preview-strip iframe {
+  width: 100%;
+  height: 220px;
+  border: none;
+  pointer-events: none;
+  background: #ffffff;
+}
+.wa-doc-preview-strip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.wa-doc-text-snip {
+  margin: 0;
+  font-family: var(--mono, monospace);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-1);
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow: hidden;
+}
+.wa-doc-preview-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 35%, rgba(9, 13, 24, 0.72) 100%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 8px 10px;
+}
+.wa-doc-preview-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.86);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 11.5px;
+  font-weight: 500;
+  backdrop-filter: blur(10px);
+}
+.wa-doc-preview-pill svg {
+  width: 13px;
+  height: 13px;
+}
+.wa-doc-badge {
+  font-family: var(--mono, monospace);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  min-width: 38px;
+  height: 38px;
+  background: rgba(59, 130, 246, 0.16);
+  color: #60a5fa;
+  border: 1px solid rgba(59, 130, 246, 0.28);
+}
+.wa-doc-badge.is-pdf {
+  background: rgba(229, 72, 77, 0.16);
+  color: #f87171;
+  border-color: rgba(229, 72, 77, 0.30);
+}
+[data-theme="light"] .wa-doc-badge {
+  color: #1d4ed8;
+}
+[data-theme="light"] .wa-doc-badge.is-pdf {
+  color: #dc2626;
+}
+.wa-doc-badge.lg {
+  width: 56px;
+  height: 56px;
+  font-size: 13px;
+  border-radius: 14px;
+}
+.modal-box.wa-doc-preview-modal {
+  width: min(920px, 95vw);
+  max-width: 95vw;
+}
+.wa-doc-modal-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wa-doc-modal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--glass-border);
+}
+.wa-doc-modal-body {
+  height: min(72vh, 660px);
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  background: rgba(0, 0, 0, 0.22);
+}
+.wa-doc-modal-frame {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: #ffffff;
+}
+.wa-doc-modal-media {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.wa-doc-modal-media img,
+.wa-doc-modal-media video {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 8px;
+}
+.wa-doc-modal-text {
+  margin: 0;
+  padding: 16px;
+  height: 100%;
+  overflow: auto;
+  font-family: var(--mono, monospace);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-0);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.wa-doc-modal-fallback {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+}
+
+
+/* ==========================================================================
+   v1.1.30 — Crisp Liquid-Glass Toasts, PDF.js Canvas Viewer & Uncluttered
+   Whiteboard Text Editing Mode
+   ========================================================================== */
+
+.toast {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 10px 14px !important;
+  border-radius: 12px !important;
+  background: var(--glass-bg-strong) !important;
+  backdrop-filter: blur(22px) saturate(170%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(170%) !important;
+  border: 1px solid var(--glass-border-strong) !important;
+  box-shadow: var(--glass-specular), 0 12px 32px rgba(0, 0, 0, 0.36) !important;
+  color: var(--text-0) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.4 !important;
+  max-width: min(380px, calc(100vw - 32px)) !important;
+}
+.toast-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: rgba(59, 130, 246, 0.16);
+  color: #60a5fa;
+  flex-shrink: 0;
+}
+.toast.is-ok .toast-ico {
+  background: rgba(76, 195, 138, 0.16);
+  color: #4cc38a;
+}
+.toast.is-err .toast-ico {
+  background: rgba(229, 72, 77, 0.16);
+  color: #f87171;
+}
+.toast-ico svg {
+  width: 14px;
+  height: 14px;
+}
+.toast-msg {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+
+/* Whiteboard Uncluttered Text-Editing Mode (Hides overlapping dock & zoom pill while typing) */
+.wb-wrap.is-text-editing .wb-zoom-pill,
+.wb-wrap.is-text-editing .wb-dock,
+.wb-wrap.is-text-editing .wb-ms-dock,
+.wb-wrap.is-text-editing .wb-ms-dock-wrap,
+.wb-wrap.is-text-editing .wb-tools-dock {
+  display: none !important;
+}
+
+/* Viewport-Locked Docked Text Formatting Bar (Outside zoomed canvas stage!) */
+.wb-docked-text-bar {
+  position: relative;
+  z-index: 35;
+  width: 100%;
+  max-width: 100%;
+  flex-shrink: 0;
+  padding: 6px 10px;
+  background: var(--glass-bg-strong, rgba(12, 16, 28, 0.94));
+  border-bottom: 1px solid var(--glass-border);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+[data-theme="light"] .wb-docked-text-bar {
+  background: rgba(248, 250, 252, 0.96);
+  border-bottom-color: rgba(15, 23, 42, 0.10);
+}
+.wb-docked-text-bar .ms-wb-toolbar {
+  position: static !important;
+  left: auto !important;
+  top: auto !important;
+  transform: none !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-x !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 2px 2px !important;
+  border-radius: 0 !important;
+}
+.wb-docked-text-bar .wb-text-font-select,
+.wb-docked-text-bar .wb-text-size-wrap,
+.wb-docked-text-bar .wb-fmt-seg,
+.wb-docked-text-bar .wb-text-colors,
+.wb-docked-text-bar .wb-text-bg-wrap {
+  flex-shrink: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.wb-docked-text-bar .wb-text-font-select {
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+.wb-docked-text-bar .wb-text-size-input {
+  width: 42px;
+  height: 28px;
+  text-align: center;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ms-wb-toolbar {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 6px 10px !important;
+  border-radius: 12px !important;
+  overflow-x: auto !important;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box !important;
+}
+.ms-wb-toolbar::-webkit-scrollbar { display: none; }
+.wb-fmt-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--glass-border);
+  flex-shrink: 0;
+}
+[data-theme="light"] .wb-fmt-seg {
+  background: rgba(15, 23, 42, 0.04);
+  border-color: rgba(15, 23, 42, 0.10);
+}
+.ms-wb-toolbar .wb-tb-btn {
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  padding: 0 !important;
+  border-radius: 7px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--text-1) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.ms-wb-toolbar .wb-tb-btn:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: var(--text-0) !important;
+}
+.ms-wb-toolbar .wb-tb-btn.active {
+  background: #2563eb !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+.ms-wb-toolbar .wb-tb-btn.done {
+  background: #16a34a !important;
+  color: #ffffff !important;
+}
+.ms-wb-toolbar .wb-tb-btn.danger:hover {
+  background: rgba(229, 72, 77, 0.18) !important;
+  color: #f87171 !important;
+}
+.ms-wb-toolbar .wb-tcol-dot,
+.ms-wb-toolbar .wb-bg-dot {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  border-radius: 50% !important;
+  padding: 0 !important;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.ms-wb-toolbar .wb-tcol-dot.active,
+.ms-wb-toolbar .wb-bg-dot.active {
+  box-shadow: 0 0 0 2px #3b82f6;
+}
+.wb-fmt-actions {
+  margin-left: auto;
+}
+
+/* PDF.js High-DPI Canvas Document Viewer */
+.wa-doc-pdf-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+  background: #ffffff;
+}
+.wa-doc-pdf-placeholder {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  background: rgba(15, 23, 42, 0.72);
+}
+.wa-doc-pdf-canvas-list {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  -webkit-overflow-scrolling: touch;
+}
+.wa-doc-pdf-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.wa-doc-pdf-page canvas {
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  background: #ffffff;
+  max-width: 100%;
+  height: auto !important;
+}
+.wa-doc-pdf-pgnum {
+  font-family: var(--mono, monospace);
+  font-size: 11px;
+  color: var(--text-2);
+}
+.wa-doc-pdf-loading {
+  height: 100%;
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--text-1);
+  font-size: 13px;
+}
+.wa-doc-pdf-more {
+  padding: 8px 12px 16px;
+  text-align: center;
+}
+
+
+/* ==========================================================================
+   v1.1.31 — Modern Full-Bleed Liquid-Glass Document Viewer (PDF/DOCX/XLSX/PPTX)
+   + Smooth Mobile Touch-Pan on Whiteboard Text Bar
+   ========================================================================== */
+
+.ms-wb-toolbar {
+  touch-action: pan-x !important;
+}
+
+.wa-doc-badge.is-docx {
+  background: rgba(59, 130, 246, 0.16);
+  color: #60a5fa;
+  border-color: rgba(59, 130, 246, 0.30);
+}
+.wa-doc-badge.is-xlsx {
+  background: rgba(34, 197, 94, 0.16);
+  color: #4ade80;
+  border-color: rgba(34, 197, 94, 0.30);
+}
+.wa-doc-badge.is-pptx {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.30);
+}
+[data-theme="light"] .wa-doc-badge.is-docx { color: #2563eb; }
+[data-theme="light"] .wa-doc-badge.is-xlsx { color: #16a34a; }
+[data-theme="light"] .wa-doc-badge.is-pptx { color: #d97706; }
+
+.wa-doc-office-preview-mini {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px;
+  text-align: center;
+  background: rgba(11, 16, 29, 0.72);
+}
+[data-theme="light"] .wa-doc-office-preview-mini {
+  background: #f8fafc;
+}
+
+/* Modern Full-Screen Native-Grade Document Reader Modal (PDF / Word / Excel / PPT) */
+.modal.wa-doc-preview-modal,
+.modal-box.wa-doc-preview-modal {
+  width: min(1080px, 96vw) !important;
+  max-width: 96vw !important;
+  height: min(92vh, 880px) !important;
+  max-height: 92vh !important;
+  padding: 14px 16px 16px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  background: rgba(10, 14, 24, 0.94) !important;
+  backdrop-filter: blur(28px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+}
+[data-theme="light"] .modal.wa-doc-preview-modal,
+[data-theme="light"] .modal-box.wa-doc-preview-modal {
+  background: rgba(248, 250, 252, 0.98) !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+}
+.modal.wa-doc-preview-modal .modal-head {
+  padding-bottom: 10px;
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+.modal.wa-doc-preview-modal .modal-head h3 {
+  font-size: 15.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: calc(100% - 44px);
+}
+.modal.wa-doc-preview-modal .modal-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+.wa-doc-modal-shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wa-doc-modal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 2px 8px;
+  border-bottom: 1px solid var(--glass-border);
+  flex-shrink: 0;
+}
+.wa-doc-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.wa-doc-meta-chip .wa-doc-badge {
+  min-width: 34px;
+  height: 24px;
+  padding: 0 7px;
+  font-size: 10px;
+  border-radius: 6px;
+}
+.wa-doc-modal-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  height: auto !important;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  background: #060911;
+  display: flex;
+  flex-direction: column;
+}
+[data-theme="light"] .wa-doc-modal-body {
+  background: #e9eef5;
+}
+.wa-doc-viewer-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  position: relative;
+}
+.wa-doc-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: rgba(15, 21, 35, 0.96);
+  border-bottom: 1px solid var(--glass-border);
+  flex-shrink: 0;
+}
+[data-theme="light"] .wa-doc-subbar {
+  background: #f8fafc;
+  border-bottom-color: rgba(15, 23, 42, 0.10);
+}
+.wa-doc-find-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 150px;
+  max-width: 300px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--glass-border);
+  color: var(--text-2);
+}
+[data-theme="light"] .wa-doc-find-wrap {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.14);
+}
+.wa-doc-find-wrap input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  border: none !important;
+  background: transparent !important;
+  color: var(--text-0);
+  font-size: 12.5px;
+  padding: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+.wa-doc-mark {
+  background: #fde047;
+  color: #111827;
+  padding: 0 2px;
+  border-radius: 3px;
+}
+.wa-doc-fx-bar {
+  flex: 1;
+  min-width: 180px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--glass-border);
+  overflow: hidden;
+}
+[data-theme="light"] .wa-doc-fx-bar {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.14);
+}
+.xl-fx-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: rgba(59, 130, 246, 0.18);
+  color: #60a5fa;
+  font-family: var(--mono, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+[data-theme="light"] .xl-fx-tag {
+  background: rgba(37, 99, 235, 0.10);
+  color: #1d4ed8;
+}
+.xl-fx-val {
+  font-size: 12.5px;
+  color: var(--text-0);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wa-doc-dock-sep {
+  width: 1px;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.16);
+  margin: 0 4px;
+}
+.wa-doc-pdf-canvas-list {
+  padding: 16px 12px 74px !important;
+}
+
+@media (max-width: 720px) {
+  .modal-back:has(.wa-doc-preview-modal) {
+    padding: 0 !important;
+  }
+  .modal.wa-doc-preview-modal,
+  .modal-box.wa-doc-preview-modal {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+    border: none !important;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 10px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .wa-doc-word-sheet {
+    padding: 18px 16px;
+  }
+}
+
+/* Floating Liquid-Glass Zoom Dock (Apple Preview / QuickLook Style) */
+.wa-doc-zoom-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(12, 16, 28, 0.84);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 10px 28px rgba(0, 0, 0, 0.45);
+  z-index: 12;
+}
+.wa-doc-zoom-btn {
+  height: 30px;
+  min-width: 32px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #eef2f7;
+  font-family: var(--mono, monospace);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 140ms ease;
+}
+.wa-doc-zoom-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.wa-doc-zoom-val {
+  min-width: 48px;
+  text-align: center;
+  font-family: var(--mono, monospace);
+  font-size: 11.5px;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Word (.docx) Clean Paper Sheet View */
+.wa-doc-office-scroll {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  padding: 16px;
+  -webkit-overflow-scrolling: touch;
+}
+.wa-doc-word-sheet {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 28px 26px;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #111827;
+  font-size: 14px;
+  line-height: 1.65;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.32);
+}
+.wa-doc-word-sheet h1, .wa-doc-word-sheet h2, .wa-doc-word-sheet h3 {
+  color: #0f172a;
+  margin: 16px 0 8px;
+  line-height: 1.3;
+}
+.wa-doc-word-sheet p { margin: 0 0 10px; }
+.wa-doc-word-sheet ul, .wa-doc-word-sheet ol { margin: 0 0 12px 20px; }
+.wa-doc-word-sheet table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+.wa-doc-word-sheet td, .wa-doc-word-sheet th { border: 1px solid #d1d5db; padding: 6px 8px; }
+.wa-doc-word-sheet img { max-width: 100%; height: auto; border-radius: 6px; }
+
+/* Excel (.xlsx / .xls / .csv) Interactive Multi-Sheet Grid */
+.wa-doc-excel-wrap {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.wa-doc-sheet-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  background: rgba(15, 21, 35, 0.94);
+  border-top: 1px solid var(--glass-border);
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+[data-theme="light"] .wa-doc-sheet-tabs {
+  background: #f8fafc;
+  border-top-color: rgba(15, 23, 42, 0.10);
+}
+.wa-doc-sheet-tab {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-2, #9aa5b8);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wa-doc-sheet-tab.active {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(34, 197, 94, 0.36);
+  color: var(--text-0, #eef2f7);
+}
+[data-theme="light"] .wa-doc-sheet-tab.active {
+  background: rgba(22, 163, 74, 0.12);
+  border-color: rgba(22, 163, 74, 0.30);
+  color: #15803d;
+}
+.wa-doc-excel-grid-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: #ffffff;
+  color: #111827;
+  -webkit-overflow-scrolling: touch;
+}
+.wa-doc-excel-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
+  min-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.wa-doc-excel-table th,
+.wa-doc-excel-table td {
+  border-right: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 6px 10px;
+  white-space: nowrap;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: cell;
+}
+.wa-doc-excel-table th.xl-corner {
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  min-width: 38px;
+  text-align: center;
+  background: #e2e8f0;
+  color: #475569;
+  font-family: var(--mono, monospace);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: default;
+}
+.wa-doc-excel-table th.xl-col-h {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  text-align: center;
+  background: #f1f5f9;
+  color: #475569;
+  font-family: var(--mono, monospace);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: default;
+}
+.wa-doc-excel-table td.xl-row-h {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  min-width: 38px;
+  text-align: right;
+  background: #f8fafc;
+  color: #64748b;
+  font-family: var(--mono, monospace);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: default;
+}
+.wa-doc-excel-table tr.xl-first-row td:not(.xl-row-h) {
+  background: #f8fafc;
+  font-weight: 600;
+  color: #0f172a;
+}
+.wa-doc-excel-table td.is-sel {
+  background: rgba(37, 99, 235, 0.08) !important;
+  box-shadow: inset 0 0 0 2px #2563eb;
+  position: relative;
+  z-index: 1;
+}
+
+/* PowerPoint (.pptx) 16:9 Slide Cards */
+.wa-doc-ppt-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 16px 74px;
+  height: 100%;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.wa-doc-ppt-slide {
+  width: 100%;
+  max-width: 680px;
+  min-height: 260px;
+  aspect-ratio: 16 / 9;
+  padding: 24px 28px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #111827;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+  position: relative;
+}
+.wa-doc-ppt-num {
+  font-family: var(--mono, monospace);
+  font-size: 11px;
+  color: #64748b;
+  margin-bottom: 2px;
+}
+.wa-doc-ppt-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.3;
+}
+.wa-doc-ppt-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #334155;
+}
