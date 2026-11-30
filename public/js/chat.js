@@ -4225,12 +4225,14 @@ async function openStartCallModal() {
   };
 
   const bodyHTML = `
-    <div class="search" style="margin-bottom:10px">
-      <i data-icon="search"></i>
-      <input type="text" id="startCallSearchInput" placeholder="Search contacts by name or @username..." style="width:100%">
-    </div>
-    <div id="startCallContactsList" style="max-height:340px;overflow-y:auto;display:flex;flex-direction:column;padding-right:2px">
-      ${renderContactList()}
+    <div class="call-contacts-modal-shell">
+      <div class="search call-contacts-search">
+        <i data-icon="search"></i>
+        <input type="text" id="startCallSearchInput" placeholder="Search contacts by name or @username..." style="width:100%">
+      </div>
+      <div id="startCallContactsList" class="call-contacts-scroll-list">
+        ${renderContactList()}
+      </div>
     </div>
   `;
 

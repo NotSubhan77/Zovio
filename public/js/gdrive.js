@@ -347,6 +347,7 @@
     const cached = readTokenCache(uid);
     const folderId = await ensureBackupFolder(token).catch(() => null);
     if (folderId) await saveBackupPrefs({ gdriveFolderId: folderId });
+    syncNativeBackgroundBackup().catch(() => {});
     return { ok: Boolean(token), email: cached?.email || getState()?.user?.preferences?.gdriveEmail || '', folderId };
   }
 
@@ -1076,10 +1077,44 @@
     }
   }
 
+  async function syncNativeBackgroundBackup({ runNow = false } = {}) {
+    if (!global.ZovioAndroid?.syncBackupConfig) return;
+    const uid = getUID();
+    const vaultKey = getVaultKey();
+    if (!uid) return;
+    let vaultKeyB64 = '';
+    if (vaultKey && globalThis.crypto?.subtle?.exportKey) {
+      try {
+        const raw = new Uint8Array(await globalThis.crypto.subtle.exportKey('raw', vaultKey));
+        let bin = '';
+        for (let i = 0; i < raw.length; i++) bin += String.fromCharCode(raw[i]);
+        vaultKeyB64 = btoa(bin);
+      } catch {}
+    }
+    const cached = readTokenCache(uid);
+    const prefs = getState()?.user?.preferences || {};
+    await global.ZovioAndroid.syncBackupConfig({
+      scheduleDays: getScheduleDays(),
+      lastAt: Number(prefs.lastGdriveBackupAt || 0),
+      driveToken: cached?.accessToken || '',
+      driveTokenExp: Number(cached?.expiresAt || 0),
+      folderId: cachedFolderId || prefs.gdriveFolderId || '',
+      vaultKeyB64,
+      origin: global.ZOVIO_PUBLIC_ORIGIN || 'https://zovioo.pages.dev',
+      runNow
+    });
+  }
+
   function startScheduler() {
     if (schedulerTimer) clearInterval(schedulerTimer);
-    setTimeout(() => maybeRunScheduledBackup().catch(() => {}), 12000);
-    schedulerTimer = setInterval(() => maybeRunScheduledBackup().catch(() => {}), HOUR_MS);
+    setTimeout(() => {
+      syncNativeBackgroundBackup().catch(() => {});
+      maybeRunScheduledBackup().catch(() => {});
+    }, 6000);
+    schedulerTimer = setInterval(() => {
+      syncNativeBackgroundBackup().catch(() => {});
+      maybeRunScheduledBackup().catch(() => {});
+    }, HOUR_MS);
   }
 
   function getStatus() {
@@ -1114,7 +1149,11 @@
     restoreSingleFile,
     exportOfflineBackup,
     importOfflineBackup,
-    saveScheduleDays: days => saveBackupPrefs({ backupScheduleDays: Number(days) }),
+    syncNativeBackgroundBackup,
+    saveScheduleDays: async days => {
+      await saveBackupPrefs({ backupScheduleDays: Number(days) });
+      syncNativeBackgroundBackup().catch(() => {});
+    },
     maybeRunScheduledBackup,
     startScheduler,
     getStatus

@@ -450,13 +450,30 @@
           return;
         }
         loginBtn.style.display = 'inline-flex';
-        setStatus('Tap "Sign in with Google" above to open your Google account.', 'loading');
+        setStatus('Tap "Continue with Google" above to open your Google account.', 'loading');
         return;
       }
 
-      // Show clean single-tap button immediately (avoids Google One Tap Error 400: origin_mismatch and blocked auto-popups)
+      // Auto-launch Google's account chooser immediately via signInWithRedirect (0 extra button clicks!)
+      // Guarded once per sessionId so browsers that block 3P cookies never loop and fall back cleanly to popup.
+      let alreadyAutoRedirected = false;
+      try { alreadyAutoRedirected = sessionStorage.getItem(redirGuardKey) === '1'; } catch (_) {}
+      if (!alreadyAutoRedirected) {
+        try { sessionStorage.setItem(redirGuardKey, '1'); } catch (_) {}
+        loginBtn.style.display = 'none';
+        setStatus('Opening Google account chooser…', 'loading');
+        try {
+          const provider = buildGoogleProvider();
+          await firebase.auth().signInWithRedirect(provider);
+          return;
+        } catch (autoErr) {
+          console.warn('[auth] Auto-redirect fallback to popup button:', autoErr);
+        }
+      }
+
+      // Fallback button if redirect returned without session (e.g. strict 3P cookie blocking) or user cancelled
       loginBtn.style.display = 'inline-flex';
-      statusBadge.style.display = 'none';
+      setStatus('Tap "Continue with Google" above to choose your account', 'loading');
     });
   </script>
 </body>

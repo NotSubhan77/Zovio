@@ -18,8 +18,8 @@ android {
         applicationId "app.zovio.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 133
-        versionName "1.1.33"
+        versionCode 134
+        versionName "1.1.34"
         buildConfigField "String", "ZOVIO_ORIGIN", "\"https://zovioo.pages.dev\""
         buildConfigField "String", "ZOVIO_WS_URL", "\"wss://zovioo.pages.dev\""
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

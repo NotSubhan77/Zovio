@@ -1094,7 +1094,7 @@ function openDateEventsModal(initialDateISO, onRefresh) {
     const formattedDate = dObj.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
 
     mbox.innerHTML = `
-      <div class="col gap-m ws-modal-sheet" style="width:min(480px, 100%);min-width:0;padding:6px 0">
+      <div class="col gap-m ws-modal-sheet cal-events-modal-sheet">
         <div class="row between align-center" style="padding-bottom:14px;border-bottom:1px solid var(--border)">
           <div>
             <strong style="font-size:17px;font-weight:800;display:block;color:var(--text-0)">${esc(formattedDate)}</strong>
@@ -1105,7 +1105,7 @@ function openDateEventsModal(initialDateISO, onRefresh) {
           </button>
         </div>
 
-        <div class="col gap-s cal-events-scroll-wrap" id="evListWrap" style="max-height:300px;overflow-y:auto;padding:4px 2px">
+        <div class="col gap-s cal-events-scroll-wrap" id="evListWrap" style="flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:4px 2px">
           ${existing.map(e => `
             <div class="cal-event-detail-card" data-openev="${e.id}" style="padding:14px 16px;background:var(--bg-2);border-radius:14px;border:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:14px;cursor:pointer;transition:all 0.16s ease">
               <div style="flex:1;min-width:0">
@@ -1119,16 +1119,16 @@ function openDateEventsModal(initialDateISO, onRefresh) {
               <button type="button" class="icon-btn" data-delev="${e.id}" title="Delete event" style="color:#ef4444;flex-shrink:0">${icon('trash')}</button>
             </div>
           `).join('') || `
-            <div class="cal-empty-state-box" style="padding:32px 20px;text-align:center;background:var(--bg-2);border-radius:16px;border:1px dashed var(--border);margin:8px 0;display:flex;flex-direction:column;align-items:center;gap:10px">
-              <div style="width:48px;height:48px;border-radius:14px;background:rgba(124,92,255,0.14);display:grid;place-items:center;font-size:24px">🗓️</div>
+            <div class="cal-empty-state-box" style="padding:36px 24px;text-align:center;background:var(--bg-2);border-radius:16px;border:1px dashed var(--border);margin:8px 0;display:flex;flex-direction:column;align-items:center;gap:10px">
+              <div style="width:48px;height:48px;border-radius:14px;background:rgba(59,130,246,0.14);color:var(--brand);display:grid;place-items:center">${icon('calendar')}</div>
               <strong style="font-size:15px;color:var(--text-0);font-weight:700">No events on this date</strong>
-              <p class="muted xs" style="max-width:300px;line-height:1.5;margin:0">No meetings or calendar events scheduled for this day yet.</p>
+              <p class="muted xs" style="max-width:320px;line-height:1.5;margin:0">No meetings or calendar events scheduled for this day yet.</p>
               <button type="button" class="btn primary sm" id="emptyAddEvBtn" style="margin-top:4px;border-radius:10px;padding:7px 18px;font-weight:700">+ Create Event</button>
             </div>
           `}
         </div>
 
-        <div class="row between align-center" style="margin-top:8px;border-top:1px solid var(--border);padding-top:14px">
+        <div class="row between align-center" style="margin-top:auto;border-top:1px solid var(--border);padding-top:14px">
           <span class="muted xs" style="font-weight:500">Click any event to view full details</span>
           <button type="button" class="btn ghost" id="closeEvModalBtn" style="height:38px;padding:0 22px;border-radius:12px;font-weight:600">Done</button>
         </div>

@@ -1012,6 +1012,34 @@ class ZovioMediaPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun syncBackupConfig(call: PluginCall) {
+        val scheduleDays = call.getInt("scheduleDays", 7) ?: 7
+        val lastAt = call.getLong("lastAt") ?: 0L
+        val driveToken = call.getString("driveToken", "") ?: ""
+        val driveTokenExp = call.getLong("driveTokenExp") ?: 0L
+        val folderId = call.getString("folderId", "") ?: ""
+        val vaultKeyB64 = call.getString("vaultKeyB64", "") ?: ""
+        val origin = call.getString("origin", BuildConfig.ZOVIO_ORIGIN) ?: BuildConfig.ZOVIO_ORIGIN
+        val runNow = call.getBoolean("runNow", false) ?: false
+
+        ZovioBgSyncService.saveBackupConfig(
+            context = context,
+            scheduleDays = scheduleDays,
+            lastAt = lastAt,
+            driveToken = driveToken,
+            driveTokenExp = driveTokenExp,
+            folderId = folderId,
+            vaultKeyB64 = vaultKeyB64,
+            origin = origin
+        )
+        ZovioBgSyncService.startOrRefresh(context)
+        if (runNow) {
+            ZovioBgSyncService.maybeRunBackgroundBackup(context, true)
+        }
+        call.resolve(JSObject().put("ok", true))
+    }
+
+    @PluginMethod
     fun getBackgroundStatus(call: PluginCall) {
         val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
         val batteryIgnored = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && pm != null) {

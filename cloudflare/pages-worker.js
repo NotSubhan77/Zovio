@@ -87,7 +87,7 @@ export default {
       return jsonResponse({
         ok: true,
         service: "zovio-cloudflare-pages",
-        version: env.APP_VERSION || "1.1.33",
+        version: env.APP_VERSION || "1.1.34",
         razorpayConfigured: Boolean(keyId),
         serverOrderEnabled: Boolean(keyId && keySecret),
         testMode,

@@ -28965,12 +28965,38 @@ select.zsel-native-hidden {
 
 /* Mobile Phone Touch-Optimized Full-Width Buttons & Controls */
 @media (max-width: 720px) {
+  .account-hero-card-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 14px !important;
+  }
+  .account-hero-actions {
+    width: 100% !important;
+    margin-left: 0 !important;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 10px !important;
+  }
+  .account-hero-actions > .btn {
+    width: 100% !important;
+    min-height: 44px !important;
+    justify-content: center !important;
+  }
   .mobile-btn-stack {
     display: flex !important;
     flex-direction: column !important;
-    width: 100%;
+    width: 100% !important;
     gap: 8px !important;
   }
+  .prof-card .row > .row:has(> .btn),
+  .prof-card .row > .manage-user-actions {
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)) !important;
+    gap: 10px !important;
+  }
+  .prof-card .row > .row:has(> .btn) > .btn,
+  .prof-card .row > .manage-user-actions > .btn,
   .mobile-btn-stack > .btn,
   .prof-card .row > .btn:not(.icon-btn),
   .modal-body .row > .btn:not(.icon-btn),
@@ -28978,15 +29004,16 @@ select.zsel-native-hidden {
   .settings-pane-wrap .btn.primary,
   .settings-pane-wrap .btn.danger,
   #view-status .row > .btn {
-    width: 100%;
-    min-height: 44px;
-    justify-content: center;
+    width: 100% !important;
+    min-height: 44px !important;
+    justify-content: center !important;
   }
   .prof-card .row:has(> .btn),
+  .prof-card .row:has(> .row > .btn),
   .modal-body .row:has(> .btn:not(.icon-btn)),
   #view-status .col > .row:has(> .btn) {
-    flex-direction: column;
-    align-items: stretch;
+    flex-direction: column !important;
+    align-items: stretch !important;
   }
   .prof-card .zsel-trigger,
   .modal-body .zsel-trigger {
@@ -28996,5 +29023,130 @@ select.zsel-native-hidden {
   }
   .info-action-row {
     min-height: 46px;
+  }
+}
+
+/* ==========================================================================
+   v1.1.34 — Restore Page Ambient Color Blur & Frosted Glass + Full-Height
+   Call Contacts Modal + Centered Workspace/Calendar Modals
+   ========================================================================== */
+
+/* 1. Restore subtle atmospheric color blur behind ALL main pages (matching modals) */
+.bg-orbs {
+  display: block !important;
+  opacity: 0.92 !important;
+  z-index: 0 !important;
+}
+#app,
+.app,
+.view,
+#view-chats,
+#view-calls,
+#view-meetings,
+#view-status,
+#view-workspace,
+#view-profile,
+.settings-main,
+.meet-hub-shell {
+  background: transparent !important;
+}
+#app,
+.app {
+  position: relative;
+  z-index: 1;
+}
+.glass,
+.glass-panel,
+.prof-card,
+.meet-quick-card,
+.settings-user-card,
+.rail,
+.list-pane {
+  background: rgba(18, 20, 28, 0.72) !important;
+  backdrop-filter: blur(22px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(145%) !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
+}
+[data-theme="light"] .glass,
+[data-theme="light"] .glass-panel,
+[data-theme="light"] .prof-card,
+[data-theme="light"] .meet-quick-card,
+[data-theme="light"] .settings-user-card,
+[data-theme="light"] .rail,
+[data-theme="light"] .list-pane {
+  background: rgba(255, 255, 255, 0.78) !important;
+  backdrop-filter: blur(22px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(150%) !important;
+  border-color: rgba(15, 23, 42, 0.09) !important;
+}
+
+/* 2. Center & stretch fullscreen modal bodies (Calendar Events, Call Contacts, etc.) */
+.modal-back .modal > #modalBody {
+  align-items: center !important;
+  overflow-x: hidden !important;
+}
+.modal-back .modal > #modalBody > #evModalRoot {
+  width: 100% !important;
+  max-width: 680px !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  margin: 0 auto !important;
+}
+.ws-modal-sheet {
+  width: 100% !important;
+  max-width: 640px !important;
+  margin: 0 auto !important;
+}
+.cal-events-modal-sheet {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 6px 0 !important;
+}
+
+/* 3. Full-height Call Contacts modal (zero 340px cutoff, zero horizontal scrollbar) */
+.modal-back .modal:has(.call-contacts-modal-shell) > #modalBody {
+  overflow: hidden !important;
+  padding: 20px 28px 24px !important;
+}
+.call-contacts-modal-shell {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+.call-contacts-search {
+  flex-shrink: 0;
+  margin-bottom: 0 !important;
+}
+.call-contacts-scroll-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+.call-contacts-scroll-list .call-contact-row {
+  margin-bottom: 0 !important;
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+@media (max-width: 720px) {
+  .modal-back .modal:has(.call-contacts-modal-shell) > #modalBody {
+    padding: 14px 14px 18px !important;
   }
 }

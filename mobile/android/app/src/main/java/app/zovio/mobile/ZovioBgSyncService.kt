@@ -84,10 +84,304 @@ class ZovioBgSyncService : Service() {
         const val KEY_NOTIFY_PREVIEW = "notifyPreview"
         const val KEY_WS_URL = "wsUrl"
         const val KEY_LAST_NOTIF_TS = "lastNotifiedMsgTs"
+        const val KEY_BACKUP_SCHEDULE_DAYS = "backupScheduleDays"
+        const val KEY_BACKUP_LAST_AT = "backupLastAt"
+        const val KEY_BACKUP_DRIVE_TOKEN = "backupDriveToken"
+        const val KEY_BACKUP_DRIVE_EXP = "backupDriveExp"
+        const val KEY_BACKUP_DRIVE_FOLDER = "backupDriveFolder"
+        const val KEY_BACKUP_ORIGIN = "backupOrigin"
+        private const val KEY_BACKUP_VAULT_B64 = "backupVaultKeyB64"
         private const val KEY_NOTIFIED_IDS = "notifiedMsgIds"
         private const val KEY_SCHEDULED_CODES = "wsScheduledReqCodes"
         private const val WATCHDOG_REQ_CODE = 4901
         private const val RESTART_REQ_CODE = 4902
+        private val bgBackupRunning = java.util.concurrent.atomic.AtomicBoolean(false)
+        private val bgBackupExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+        fun saveBackupConfig(
+            context: Context,
+            scheduleDays: Int,
+            lastAt: Long,
+            driveToken: String,
+            driveTokenExp: Long,
+            folderId: String,
+            vaultKeyB64: String,
+            origin: String
+        ) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val ed = prefs.edit()
+                .putInt(KEY_BACKUP_SCHEDULE_DAYS, scheduleDays)
+                .putString(KEY_BACKUP_ORIGIN, origin.ifBlank { BuildConfig.ZOVIO_ORIGIN })
+            if (lastAt > 0L) ed.putLong(KEY_BACKUP_LAST_AT, lastAt)
+            if (driveToken.isNotBlank()) {
+                ed.putString(KEY_BACKUP_DRIVE_TOKEN, driveToken)
+                ed.putLong(KEY_BACKUP_DRIVE_EXP, driveTokenExp)
+            }
+            if (folderId.isNotBlank()) ed.putString(KEY_BACKUP_DRIVE_FOLDER, folderId)
+            ed.apply()
+
+            if (vaultKeyB64.isNotBlank()) {
+                context.getSharedPreferences(KEYS_PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(KEY_BACKUP_VAULT_B64, vaultKeyB64)
+                    .apply()
+            }
+        }
+
+        private fun sealZv01Record(vaultKeyBytes: ByteArray, metaJson: String, rawBytes: ByteArray): ByteArray {
+            val metaBytes = metaJson.toByteArray(Charsets.UTF_8)
+            val iv = ByteArray(12)
+            SecureRandom().nextBytes(iv)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(vaultKeyBytes, "AES"), GCMParameterSpec(128, iv))
+            val ct = cipher.doFinal(rawBytes)
+            val out = java.io.ByteArrayOutputStream(8 + metaBytes.size + 12 + ct.size)
+            out.write(byteArrayOf(0x5A, 0x56, 0x30, 0x31)) // 'ZV01'
+            val lenBuf = java.nio.ByteBuffer.allocate(4).putInt(metaBytes.size).array()
+            out.write(lenBuf)
+            out.write(metaBytes)
+            out.write(iv)
+            out.write(ct)
+            return out.toByteArray()
+        }
+
+        private fun buildZvbkArchive(records: List<ByteArray>): ByteArray {
+            val out = java.io.ByteArrayOutputStream()
+            out.write(byteArrayOf(0x5A, 0x56, 0x42, 0x4B)) // 'ZVBK'
+            out.write(java.nio.ByteBuffer.allocate(4).putInt(records.size).array())
+            for (rec in records) {
+                out.write(java.nio.ByteBuffer.allocate(4).putInt(rec.size).array())
+                out.write(rec)
+            }
+            return out.toByteArray()
+        }
+
+        private fun saveLocalAutoBackup(context: Context, fileName: String, bytes: ByteArray): Boolean {
+            return try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = android.content.ContentValues().apply {
+                        put(android.provider.MediaStore.Downloads.DISPLAY_NAME, fileName)
+                        put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
+                        put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/Zovio")
+                        put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+                    }
+                    val resolver = context.contentResolver
+                    val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return false
+                    resolver.openOutputStream(uri)?.use { it.write(bytes) } ?: return false
+                    values.clear()
+                    values.put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
+                    resolver.update(uri, values, null, null)
+                    true
+                } else {
+                    @Suppress("DEPRECATION")
+                    val dir = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "Zovio")
+                    if (!dir.exists()) dir.mkdirs()
+                    java.io.File(dir, fileName).writeBytes(bytes)
+                    true
+                }
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        private fun uploadToDriveMultipart(
+            driveToken: String,
+            folderId: String,
+            fileName: String,
+            mimeType: String,
+            bytes: ByteArray
+        ): String? {
+            val findQ = "name='${fileName.replace("'", "\\'")}' and trashed=false" +
+                if (folderId.isNotBlank()) " and '$folderId' in parents" else ""
+            val findUrl = "https://www.googleapis.com/drive/v3/files?spaces=drive&q=${java.net.URLEncoder.encode(findQ, "UTF-8")}&fields=files(id)&pageSize=1"
+            var existingId: String? = null
+            try {
+                val findReq = Request.Builder().url(findUrl).header("Authorization", "Bearer $driveToken").get().build()
+                restHttpClient.newCall(findReq).execute().use { r ->
+                    if (r.isSuccessful) {
+                        val arr = JSONObject(r.body?.string() ?: "{}").optJSONArray("files")
+                        if (arr != null && arr.length() > 0) existingId = arr.optJSONObject(0)?.optString("id")
+                    }
+                }
+            } catch (_: Exception) {}
+
+            val meta = JSONObject().put("name", fileName).put("mimeType", mimeType)
+            if (existingId.isNullOrBlank() && folderId.isNotBlank()) {
+                meta.put("parents", JSONArray().put(folderId))
+            }
+            val boundary = "zovio_bg_${System.currentTimeMillis()}"
+            val head = "--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$meta\r\n" +
+                "--$boundary\r\nContent-Type: $mimeType\r\n\r\n"
+            val tail = "\r\n--$boundary--"
+            val bodyBytes = java.io.ByteArrayOutputStream().apply {
+                write(head.toByteArray(Charsets.UTF_8))
+                write(bytes)
+                write(tail.toByteArray(Charsets.UTF_8))
+            }.toByteArray()
+
+            val endpoint = if (!existingId.isNullOrBlank()) {
+                "https://www.googleapis.com/upload/drive/v3/files/$existingId?uploadType=multipart&fields=id"
+            } else {
+                "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id"
+            }
+            val reqBuilder = Request.Builder()
+                .url(endpoint)
+                .header("Authorization", "Bearer $driveToken")
+                .header("Content-Type", "multipart/related; boundary=$boundary")
+            val body = bodyBytes.toRequestBody("multipart/related; boundary=$boundary".toMediaType())
+            val req = if (!existingId.isNullOrBlank()) reqBuilder.patch(body).build() else reqBuilder.post(body).build()
+            restHttpClient.newCall(req).execute().use { r ->
+                if (!r.isSuccessful) return null
+                return JSONObject(r.body?.string() ?: "{}").optString("id").ifBlank { existingId }
+            }
+        }
+
+        fun maybeRunBackgroundBackup(context: Context, forceNow: Boolean = false) {
+            val appCtx = context.applicationContext
+            val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val scheduleDays = prefs.getInt(KEY_BACKUP_SCHEDULE_DAYS, 7)
+            val lastAt = prefs.getLong(KEY_BACKUP_LAST_AT, 0L)
+            val now = System.currentTimeMillis()
+            if (!forceNow) {
+                if (scheduleDays <= 0) return
+                val intervalMs = scheduleDays.toLong() * 86_400_000L
+                if (lastAt > 0L && (now - lastAt) < intervalMs) return
+            }
+            val authToken = prefs.getString(KEY_TOKEN, "") ?: ""
+            val uid = prefs.getString(KEY_USER_ID, "") ?: ""
+            val vaultB64 = appCtx.getSharedPreferences(KEYS_PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_BACKUP_VAULT_B64, "") ?: ""
+            if (authToken.isBlank() || uid.isBlank() || vaultB64.isBlank()) return
+            if (!bgBackupRunning.compareAndSet(false, true)) return
+
+            bgBackupExecutor.execute {
+                try {
+                    val origin = (prefs.getString(KEY_BACKUP_ORIGIN, BuildConfig.ZOVIO_ORIGIN) ?: BuildConfig.ZOVIO_ORIGIN).trimEnd('/')
+                    val vaultKeyBytes = Base64.decode(vaultB64, Base64.DEFAULT)
+
+                    // 1. Fetch chats & workspace from backend while app is closed
+                    val chatsReq = Request.Builder()
+                        .url("$origin/api/chats")
+                        .header("Authorization", "Bearer $authToken")
+                        .get()
+                        .build()
+                    val chatsJson = restHttpClient.newCall(chatsReq).execute().use { r ->
+                        if (!r.isSuccessful) return@execute
+                        r.body?.string() ?: "[]"
+                    }
+                    val chatsArr = JSONArray(chatsJson)
+                    val chatsObj = JSONObject()
+                    var totalMsgs = 0
+                    for (i in 0 until chatsArr.length()) {
+                        val ch = chatsArr.optJSONObject(i) ?: continue
+                        val cid = ch.optString("id", "")
+                        if (cid.isBlank()) continue
+                        try {
+                            val mReq = Request.Builder()
+                                .url("$origin/api/chats/$cid/messages")
+                                .header("Authorization", "Bearer $authToken")
+                                .get()
+                                .build()
+                            restHttpClient.newCall(mReq).execute().use { mr ->
+                                if (mr.isSuccessful) {
+                                    val mArr = JSONArray(mr.body?.string() ?: "[]")
+                                    chatsObj.put(cid, mArr)
+                                    totalMsgs += mArr.length()
+                                }
+                            }
+                        } catch (_: Exception) {}
+                    }
+
+                    var wsArr = JSONArray()
+                    try {
+                        val wsReq = Request.Builder()
+                            .url("$origin/api/workspace")
+                            .header("Authorization", "Bearer $authToken")
+                            .get()
+                            .build()
+                        restHttpClient.newCall(wsReq).execute().use { wr ->
+                            if (wr.isSuccessful) wsArr = JSONArray(wr.body?.string() ?: "[]")
+                        }
+                    } catch (_: Exception) {}
+
+                    val snapJson = JSONObject()
+                        .put("version", 1)
+                        .put("uid", uid)
+                        .put("exportedAt", now)
+                        .put("chats", chatsObj)
+                        .put("workspace", wsArr)
+                        .toString()
+
+                    val metaJson = JSONObject()
+                        .put("v", 1)
+                        .put("kind", "chats")
+                        .put("uid", uid)
+                        .toString()
+                    val sealedSnap = sealZv01Record(vaultKeyBytes, metaJson, snapJson.toByteArray(Charsets.UTF_8))
+                    val zovioArchive = buildZvbkArchive(listOf(sealedSnap))
+
+                    // 2. Always save encrypted local .zovio backup to Downloads/Zovio even when app is closed
+                    val stamp = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(now))
+                    val localSaved = saveLocalAutoBackup(appCtx, "zovio-auto-backup-$stamp.zovio", zovioArchive)
+
+                    // 3. Upload to Google Drive ("My Drive / Zovio Backups") if OAuth token is active
+                    val driveToken = prefs.getString(KEY_BACKUP_DRIVE_TOKEN, "") ?: ""
+                    val driveExp = prefs.getLong(KEY_BACKUP_DRIVE_EXP, 0L)
+                    val folderId = prefs.getString(KEY_BACKUP_DRIVE_FOLDER, "") ?: ""
+                    var driveUploaded = false
+                    if (driveToken.isNotBlank() && driveExp > now + 30_000L) {
+                        val snapId = uploadToDriveMultipart(
+                            driveToken,
+                            folderId,
+                            "zovio_chats_snapshot_$uid.enc",
+                            "application/octet-stream",
+                            sealedSnap
+                        )
+                        if (!snapId.isNullOrBlank()) {
+                            val manifest = JSONObject()
+                                .put("version", 1)
+                                .put("uid", uid)
+                                .put("updatedAt", now)
+                                .put("chatsSnapshotDriveId", snapId)
+                                .put("chatCount", chatsObj.length())
+                                .put("totalMsgs", totalMsgs)
+                                .put("workspaceCount", wsArr.length())
+                                .put("backedUpFiles", JSONObject())
+                                .toString()
+                            uploadToDriveMultipart(
+                                driveToken,
+                                folderId,
+                                "zovio_backup_manifest_$uid.json",
+                                "application/json",
+                                manifest.toByteArray(Charsets.UTF_8)
+                            )
+                            driveUploaded = true
+                        }
+                    }
+
+                    if (localSaved || driveUploaded) {
+                        prefs.edit().putLong(KEY_BACKUP_LAST_AT, now).apply()
+                        val msg = if (driveUploaded) {
+                            "Encrypted backup saved to Google Drive & Downloads/Zovio (${chatsObj.length()} chats)"
+                        } else {
+                            "Encrypted offline backup saved to Downloads/Zovio (${chatsObj.length()} chats)"
+                        }
+                        showSystemNotification(
+                            context = appCtx,
+                            title = "Zovio Background Backup",
+                            body = msg,
+                            chatId = "",
+                            tag = "zovio-bg-backup",
+                            category = "system",
+                            silent = true
+                        )
+                    }
+                } catch (_: Exception) {
+                } finally {
+                    bgBackupRunning.set(false)
+                }
+            }
+        }
 
         @JvmField val DEFAULT_WS_URL: String = BuildConfig.ZOVIO_WS_URL
         const val CHANNEL_BG_SYNC = "zovio_bg_sync_v1"
@@ -1270,6 +1564,7 @@ class ZovioBgSyncService : Service() {
         scheduleWatchdog(this)
         promoteForeground()
         connectSocket()
+        maybeRunBackgroundBackup(this, false)
         return START_STICKY
     }
 
