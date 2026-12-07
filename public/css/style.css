@@ -30431,3 +30431,522 @@ input.zsel-native-hidden {
     font-size: 13px !important;
   }
 }
+
+/* ==========================================================================
+   v1.1.39 — Smooth Scroll-Collapsing Chat Hero + Unified Mobile Pages UI
+   (Calls, Status, Space, Profile match the matte graphite editorial system)
+   ========================================================================== */
+
+.chat-hero-inline-meta {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  /* 1. Smooth Scroll-Collapsing Chat Hero (slides banner title beside `•••`) */
+  .chat-hero-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .chat-hero-inline-meta {
+    display: flex !important;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+    pointer-events: none;
+    transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+                transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform, opacity;
+  }
+  .chat-hero-inline-title {
+    font-size: 19px;
+    font-weight: 500;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .chat-hero-inline-sub {
+    font-size: 11.5px;
+    font-weight: 400;
+    line-height: 1.2;
+    color: rgba(255, 255, 255, 0.62);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 1px;
+  }
+  [data-theme="light"] .chat-hero-inline-title {
+    color: #111316;
+  }
+  [data-theme="light"] .chat-hero-inline-sub {
+    color: rgba(17, 19, 22, 0.58);
+  }
+
+  .chat-hero-bg {
+    transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 260ms ease;
+    will-change: transform, opacity;
+  }
+  #view-chats .list-pane > .pane-head {
+    transition: gap 280ms cubic-bezier(0.22, 1, 0.36, 1),
+                padding 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #view-chats .pane-head-title-block {
+    max-height: 76px;
+    opacity: 1;
+    overflow: hidden;
+    transform: translate3d(0, 0, 0);
+    transition: max-height 280ms cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 200ms ease,
+                transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform, opacity, max-height;
+  }
+  #view-chats .list-pane > .search {
+    transition: margin-top 280ms cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 180ms ease,
+                border-color 180ms ease;
+  }
+
+  /* Collapsed state when user scrolls/swipes up */
+  #view-chats .list-pane.is-hero-collapsed .chat-hero-bg {
+    transform: translate3d(0, -110px, 0);
+    opacity: 0;
+  }
+  #view-chats .list-pane.is-hero-collapsed > .pane-head {
+    gap: 0px !important;
+    padding: 12px 16px 6px !important;
+  }
+  #view-chats .list-pane.is-hero-collapsed .pane-head-title-block {
+    max-height: 0 !important;
+    opacity: 0 !important;
+    transform: translate3d(0, -18px, 0) !important;
+    pointer-events: none;
+  }
+  #view-chats .list-pane.is-hero-collapsed .chat-hero-inline-meta {
+    opacity: 1 !important;
+    transform: translate3d(0, 0, 0) !important;
+    pointer-events: auto;
+  }
+  #view-chats .list-pane.is-hero-collapsed > .search {
+    margin-top: 6px !important;
+  }
+
+  /* 2. Unified Matte Graphite Mobile Canvas Across ALL Views */
+  body,
+  #app,
+  #view-calls,
+  #view-meetings,
+  #view-status,
+  #view-workspace,
+  #view-profile {
+    background: #0e0f10 !important;
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(14, 15, 16, 0) 210px) !important;
+  }
+  [data-theme="light"] body,
+  [data-theme="light"] #app,
+  [data-theme="light"] #view-calls,
+  [data-theme="light"] #view-meetings,
+  [data-theme="light"] #view-status,
+  [data-theme="light"] #view-workspace,
+  [data-theme="light"] #view-profile {
+    background: #f5f6f8 !important;
+    background-image: linear-gradient(180deg, rgba(15, 23, 42, 0.04) 0%, rgba(245, 246, 248, 0) 210px) !important;
+  }
+  .bg-orbs,
+  .calls-bg-ambient {
+    display: none !important;
+  }
+
+  /* 3. ZovioCalls Mobile Unification */
+  #view-calls,
+  #view-meetings {
+    padding: 0 !important;
+  }
+  #view-calls .calls-hub-wrap {
+    padding: 16px 16px calc(108px + env(safe-area-inset-bottom, 0px)) !important;
+    max-width: 100%;
+  }
+  #view-calls .calls-hub-head {
+    background: transparent !important;
+    border: none !important;
+    padding: 0 0 12px !important;
+    box-shadow: none !important;
+    gap: 12px;
+  }
+  #view-calls .calls-hub-title {
+    font-size: 28px !important;
+    font-weight: 300 !important;
+    letter-spacing: -0.03em !important;
+    color: #ffffff !important;
+  }
+  [data-theme="light"] #view-calls .calls-hub-title {
+    color: #111316 !important;
+  }
+  #view-calls .calls-hub-sub {
+    font-size: 13.5px !important;
+    color: rgba(255, 255, 255, 0.62) !important;
+  }
+  [data-theme="light"] #view-calls .calls-hub-sub {
+    color: rgba(17, 19, 22, 0.60) !important;
+  }
+  #view-calls #callsNewCallBtn,
+  #view-calls #callsEmptyNewBtn {
+    border-radius: 999px !important;
+    background: #ffffff !important;
+    color: #0e0f10 !important;
+    border: 1px solid #ffffff !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28) !important;
+    font-weight: 600 !important;
+    height: 40px !important;
+    padding: 0 16px !important;
+  }
+  [data-theme="light"] #view-calls #callsNewCallBtn,
+  [data-theme="light"] #view-calls #callsEmptyNewBtn {
+    background: #111316 !important;
+    color: #ffffff !important;
+    border-color: #111316 !important;
+  }
+  #view-calls .calls-policy-card {
+    background: rgba(255, 255, 255, 0.055) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 18px !important;
+    box-shadow: none !important;
+  }
+  #view-calls .calls-policy-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: rgba(255, 255, 255, 0.84) !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  #view-calls .calls-policy-icon svg {
+    width: 17px;
+    height: 17px;
+  }
+  [data-theme="light"] #view-calls .calls-policy-card {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, 0.08) !important;
+  }
+  [data-theme="light"] #view-calls .calls-policy-icon {
+    background: rgba(15, 23, 42, 0.06) !important;
+    color: #111316 !important;
+  }
+  #view-calls .calls-filter-bar {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    gap: 8px !important;
+    padding: 4px 0 8px !important;
+    scrollbar-width: none;
+  }
+  #view-calls .calls-filter-bar::-webkit-scrollbar {
+    display: none;
+  }
+  #view-calls .calls-tab-btn {
+    height: 36px !important;
+    padding: 0 15px !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    border: 1px solid rgba(255, 255, 255, 0.07) !important;
+    color: rgba(255, 255, 255, 0.86) !important;
+    box-shadow: none !important;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  #view-calls .calls-tab-btn.active {
+    background: #22c55e !important;
+    border-color: #22c55e !important;
+    color: #07120b !important;
+    font-weight: 600 !important;
+  }
+  #view-calls .calls-tab-btn.active .tab-count {
+    background: rgba(7, 18, 11, 0.14) !important;
+    color: #07120b !important;
+  }
+  [data-theme="light"] #view-calls .calls-tab-btn {
+    background: rgba(15, 23, 42, 0.06) !important;
+    border-color: rgba(15, 23, 42, 0.06) !important;
+    color: #1f242b !important;
+  }
+  [data-theme="light"] #view-calls .calls-tab-btn.active {
+    background: #16a34a !important;
+    border-color: #16a34a !important;
+    color: #ffffff !important;
+  }
+  #view-calls .call-record-row,
+  #view-calls .calls-empty-state {
+    background: rgba(255, 255, 255, 0.055) !important;
+    border: 1px solid rgba(255, 255, 255, 0.07) !important;
+    border-radius: 20px !important;
+    box-shadow: none !important;
+  }
+  [data-theme="light"] #view-calls .call-record-row,
+  [data-theme="light"] #view-calls .calls-empty-state {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, 0.08) !important;
+  }
+
+  /* 4. ZovioStatus Mobile Unification */
+  #view-status {
+    padding: 16px 16px calc(108px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #view-status .status-head-top h2 {
+    font-size: 32px !important;
+    font-weight: 300 !important;
+    letter-spacing: -0.03em !important;
+    color: #ffffff !important;
+  }
+  [data-theme="light"] #view-status .status-head-top h2 {
+    color: #111316 !important;
+  }
+  #view-status .mobile-theme-btn {
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 50% !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff !important;
+  }
+  [data-theme="light"] #view-status .mobile-theme-btn {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, 0.10) !important;
+    color: #111316 !important;
+  }
+  #view-status #statusPrivacyHeroBtn {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border: 1px solid rgba(255, 255, 255, 0.10) !important;
+    color: rgba(255, 255, 255, 0.90) !important;
+    height: 38px !important;
+  }
+  [data-theme="light"] #view-status #statusPrivacyHeroBtn {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, 0.10) !important;
+    color: #111316 !important;
+  }
+  #view-status #newStatusPhotoBtn {
+    background: #ffffff !important;
+    color: #0e0f10 !important;
+    border: 1px solid #ffffff !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.26) !important;
+    height: 38px !important;
+    font-weight: 600 !important;
+  }
+  [data-theme="light"] #view-status #newStatusPhotoBtn {
+    background: #111316 !important;
+    color: #ffffff !important;
+    border-color: #111316 !important;
+  }
+  #view-status .status-create-card {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 22px !important;
+    box-shadow: none !important;
+  }
+  #view-status .status-plus-badge {
+    background: #22c55e !important;
+    color: #07120b !important;
+    border-color: #0e0f10 !important;
+  }
+  [data-theme="light"] #view-status .status-create-card {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, 0.08) !important;
+  }
+  [data-theme="light"] #view-status .status-plus-badge {
+    background: #16a34a !important;
+    color: #ffffff !important;
+    border-color: #ffffff !important;
+  }
+  #view-status .status-card {
+    border-radius: 22px !important;
+    border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  }
+
+  /* 5. ZovioSpace Mobile Unification */
+  #view-workspace .ws-head {
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-bottom: none !important;
+    padding: 14px 16px 8px !important;
+    gap: 12px !important;
+  }
+  #view-workspace .zs-brand-heading {
+    font-size: 28px !important;
+    font-weight: 300 !important;
+    letter-spacing: -0.03em !important;
+    color: #ffffff !important;
+  }
+  [data-theme="light"] #view-workspace .zs-brand-heading {
+    color: #111316 !important;
+  }
+  #view-workspace .ws-head-brand .pill {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border: 1px solid rgba(255, 255, 255, 0.10) !important;
+    color: rgba(255, 255, 255, 0.78) !important;
+    border-radius: 999px !important;
+  }
+  [data-theme="light"] #view-workspace .ws-head-brand .pill {
+    background: rgba(15, 23, 42, 0.06) !important;
+    border-color: rgba(15, 23, 42, 0.08) !important;
+    color: #333842 !important;
+  }
+  #view-workspace .ws-head-actions .icon-btn {
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 50% !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff !important;
+    box-shadow: none !important;
+  }
+  [data-theme="light"] #view-workspace .ws-head-actions .icon-btn {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, 0.10) !important;
+    color: #111316 !important;
+  }
+  #view-workspace .ws-tabs {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 999px !important;
+    padding: 4px !important;
+    gap: 4px !important;
+  }
+  #view-workspace .ws-tabs button {
+    border-radius: 999px !important;
+    background: transparent !important;
+    border: none !important;
+    color: rgba(255, 255, 255, 0.72) !important;
+    box-shadow: none !important;
+  }
+  #view-workspace .ws-tabs button.active {
+    background: #ffffff !important;
+    color: #0e0f10 !important;
+    font-weight: 600 !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24) !important;
+  }
+  #view-workspace .ws-tabs button.active svg {
+    color: #0e0f10 !important;
+  }
+  [data-theme="light"] #view-workspace .ws-tabs {
+    background: rgba(15, 23, 42, 0.06) !important;
+    border-color: rgba(15, 23, 42, 0.07) !important;
+  }
+  [data-theme="light"] #view-workspace .ws-tabs button {
+    color: #4b5260 !important;
+  }
+  [data-theme="light"] #view-workspace .ws-tabs button.active {
+    background: #111316 !important;
+    color: #ffffff !important;
+  }
+  [data-theme="light"] #view-workspace .ws-tabs button.active svg {
+    color: #ffffff !important;
+  }
+  #view-workspace .ws-body {
+    padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #view-workspace .ws-card,
+  #view-workspace .task-card,
+  #view-workspace .today-card,
+  #view-workspace .note-card,
+  #view-workspace .cal-card,
+  #view-workspace .ws-panel,
+  #view-workspace .focus-card,
+  #view-workspace .task-add-card {
+    background: rgba(255, 255, 255, 0.055) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 20px !important;
+    box-shadow: none !important;
+  }
+  [data-theme="light"] #view-workspace .ws-card,
+  [data-theme="light"] #view-workspace .task-card,
+  [data-theme="light"] #view-workspace .today-card,
+  [data-theme="light"] #view-workspace .note-card,
+  [data-theme="light"] #view-workspace .cal-card,
+  [data-theme="light"] #view-workspace .ws-panel,
+  [data-theme="light"] #view-workspace .focus-card,
+  [data-theme="light"] #view-workspace .task-add-card {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, 0.08) !important;
+  }
+  #view-workspace .btn.primary {
+    background: #ffffff !important;
+    color: #0e0f10 !important;
+    border-color: #ffffff !important;
+    border-radius: 999px !important;
+    box-shadow: none !important;
+    font-weight: 600 !important;
+  }
+  [data-theme="light"] #view-workspace .btn.primary {
+    background: #111316 !important;
+    color: #ffffff !important;
+    border-color: #111316 !important;
+  }
+  #view-workspace .zn-compose-fab {
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
+    background: #ffffff !important;
+    color: #0e0f10 !important;
+    border: 1px solid #ffffff !important;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.40) !important;
+  }
+  [data-theme="light"] #view-workspace .zn-compose-fab {
+    background: #111316 !important;
+    color: #ffffff !important;
+    border-color: #111316 !important;
+  }
+
+  /* 6. Profile & Settings Mobile Unification */
+  #view-profile .settings-page-wrap,
+  #view-profile .settings-main,
+  #view-profile .settings-sidebar {
+    background: transparent !important;
+    padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #view-profile .settings-topbar {
+    background: rgba(14, 15, 16, 0.88) !important;
+    backdrop-filter: blur(20px) !important;
+    -webkit-backdrop-filter: blur(20px) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  }
+  [data-theme="light"] #view-profile .settings-topbar {
+    background: rgba(245, 246, 248, 0.90) !important;
+    border-bottom-color: rgba(15, 23, 42, 0.08) !important;
+  }
+  #view-profile .settings-card,
+  #view-profile .settings-nav-item,
+  #view-profile .profile-dir-card {
+    background: rgba(255, 255, 255, 0.055) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 20px !important;
+    box-shadow: none !important;
+  }
+  [data-theme="light"] #view-profile .settings-card,
+  [data-theme="light"] #view-profile .settings-nav-item,
+  [data-theme="light"] #view-profile .profile-dir-card {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, 0.08) !important;
+  }
+  #view-profile .btn.primary {
+    background: #ffffff !important;
+    color: #0e0f10 !important;
+    border-color: #ffffff !important;
+    border-radius: 999px !important;
+    box-shadow: none !important;
+    font-weight: 600 !important;
+  }
+  [data-theme="light"] #view-profile .btn.primary {
+    background: #111316 !important;
+    color: #ffffff !important;
+    border-color: #111316 !important;
+  }
+}

@@ -8,12 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="preload" href="/css/style.css?v=59" as="style">
-  <link rel="preload" href="/js/core.js?v=71" as="script">
-  <link rel="preload" href="/js/chat.js?v=64" as="script">
+  <link rel="preload" href="/css/style.css?v=60" as="style">
+  <link rel="preload" href="/js/core.js?v=72" as="script">
+  <link rel="preload" href="/js/chat.js?v=65" as="script">
   <link rel="preload" href="/js/workspace.js?v=46" as="script">
   <link rel="preload" href="/js/meetings.js?v=43" as="script">
-  <link rel="stylesheet" href="/css/style.css?v=59">
+  <link rel="stylesheet" href="/css/style.css?v=60">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -155,7 +155,13 @@
         </div>
         <header class="pane-head">
           <div class="chat-hero-topbar">
-            <button type="button" class="hero-circle-btn" id="chatMobileMenuBtn" title="Menu" aria-label="Menu"><i data-icon="more"></i></button>
+            <div class="chat-hero-topbar-left">
+              <button type="button" class="hero-circle-btn" id="chatMobileMenuBtn" title="Menu" aria-label="Menu"><i data-icon="more"></i></button>
+              <div class="chat-hero-inline-meta" id="chatHeroInlineMeta">
+                <span class="chat-hero-inline-title" id="chatHeroInlineTitle">Chats</span>
+                <span class="chat-hero-inline-sub" id="chatHeroInlineSub">All caught up</span>
+              </div>
+            </div>
             <div class="chat-hero-topbar-right">
               <button type="button" class="hero-circle-btn" id="chatMobileCamBtn" title="Add Status" aria-label="Add Status"><i data-icon="camera"></i></button>
               <button type="button" class="hero-circle-btn hero-circle-primary" id="chatMobileNewBtn" title="New Conversation" aria-label="New Conversation"><i data-icon="plus"></i></button>
@@ -233,8 +239,8 @@
   <script src="/js/crypto.js?v=21"></script>
   <script src="/js/localdb.js?v=26"></script>
   <script src="/js/gdrive.js?v=26"></script>
-  <script src="/js/core.js?v=71"></script>
-  <script src="/js/chat.js?v=64"></script>
+  <script src="/js/core.js?v=72"></script>
+  <script src="/js/chat.js?v=65"></script>
   <script src="/js/workspace.js?v=46"></script>
   <script src="/js/meetings.js?v=43"></script>
   <script src="/js/ai.js?v=3"></script>

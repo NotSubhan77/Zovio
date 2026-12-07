@@ -1297,6 +1297,8 @@ async function _renderChatListActual() {
       titleEl.textContent = isFire ? 'ZovioCasts' : 'ZovioChats';
     }
   }
+  const inlineTitleEl = $('#chatHeroInlineTitle');
+  if (inlineTitleEl) inlineTitleEl.textContent = isFire ? 'Casts' : 'Chats';
 
   // Pre-compute visible unread counts for filter pills & mobile hero subtitle
   const allActiveMainChats = Array.from(S.chats.values()).filter(c => {
@@ -1515,6 +1517,8 @@ async function _renderChatListActual() {
       subText = `${unreadMsgsTotal} unread across ${unreadChatCount} chats`;
     }
     if (heroSub.textContent !== subText) heroSub.textContent = subText;
+    const inlineSub = $('#chatHeroInlineSub');
+    if (inlineSub && inlineSub.textContent !== subText) inlineSub.textContent = subText;
   }
   if (typeof window.syncChatHeroBackdrop === 'function') window.syncChatHeroBackdrop();
 
@@ -1702,6 +1706,48 @@ async function _renderChatListActual() {
 function bindChatListDelegation(box) {
   if (!box || box._delegatedBound) return;
   box._delegatedBound = true;
+
+  // Smooth mobile hero collapse: slide banner title smoothly up beside the `•••` button on scroll/swipe up
+  const listPane = box.closest('.list-pane');
+  if (listPane && !listPane._heroScrollBound) {
+    listPane._heroScrollBound = true;
+    let scrollRaf = 0;
+    const syncHeroCollapse = () => {
+      scrollRaf = 0;
+      if (window.innerWidth > 900) {
+        listPane.classList.remove('is-hero-collapsed');
+        return;
+      }
+      const st = box.scrollTop || 0;
+      if (st > 24 && !listPane.classList.contains('is-hero-collapsed')) {
+        listPane.classList.add('is-hero-collapsed');
+      } else if (st < 8 && listPane.classList.contains('is-hero-collapsed')) {
+        listPane.classList.remove('is-hero-collapsed');
+      }
+    };
+    box.addEventListener('scroll', () => {
+      if (!scrollRaf) scrollRaf = requestAnimationFrame(syncHeroCollapse);
+    }, { passive: true });
+
+    // Also support smooth touch swipe up/down even when chat list has only a few items
+    let swipeStartY = 0;
+    let swipeStartScroll = 0;
+    listPane.addEventListener('touchstart', e => {
+      if (window.innerWidth > 900 || e.touches.length !== 1) return;
+      swipeStartY = e.touches[0].clientY;
+      swipeStartScroll = box.scrollTop || 0;
+    }, { passive: true });
+    listPane.addEventListener('touchmove', e => {
+      if (window.innerWidth > 900 || e.touches.length !== 1) return;
+      const dy = e.touches[0].clientY - swipeStartY;
+      const isShortList = box.scrollHeight <= box.clientHeight + 32;
+      if (dy < -26 && (isShortList || box.scrollTop > 16)) {
+        listPane.classList.add('is-hero-collapsed');
+      } else if (dy > 28 && swipeStartScroll <= 4 && (box.scrollTop || 0) <= 4) {
+        listPane.classList.remove('is-hero-collapsed');
+      }
+    }, { passive: true });
+  }
   let lpTimer = null;
   let lpEl = null;
   let startX = 0;

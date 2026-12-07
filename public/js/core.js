@@ -3162,7 +3162,7 @@ function connectWS() {
           }
           if (prevHash && prevHash !== msg.buildHash) {
             showInAppUpdatePrompt({
-              version: msg.version || '1.1.38',
+              version: msg.version || '1.1.39',
               buildHash: msg.buildHash,
               downloadUrl: window.location.origin + '/download/Zovio_Setup.exe?v=' + msg.buildHash
             });
@@ -3579,6 +3579,10 @@ function switchView(view) {
 
   if (view === 'chats' || view === 'firecasts') {
     if (S.filter !== 'calls') S.filter = 'all';
+    const lp = $('#view-chats .list-pane');
+    if (lp) lp.classList.remove('is-hero-collapsed');
+    const cl = $('#chatList');
+    if (cl) cl.scrollTop = 0;
     const isFire = view === 'firecasts';
     const c = S.activeChatId ? S.chats.get(S.activeChatId) : null;
     const isChannel = Boolean(c && c.type === 'channel');
@@ -3667,7 +3671,7 @@ const SETTINGS_FEATURE_INDEX = [
   { id: 'wifisync', title: 'Same-WiFi Phone ↔ PC Sync', desc: 'Automatically transfer local chats & media from phone to PC on same Wi-Fi', tab: 'devices', selector: '#lanSyncCard', keywords: 'wifi network sync transfer phone pc localdb peer' },
   { id: 'linkqr', title: 'Linked Devices & QR Scanner', desc: 'Scan a PC QR code from your phone or manage active desktop sessions', tab: 'devices', selector: '#linkedDevicesList', keywords: 'qr code link device desktop phone session unlink' },
   { id: 'ai', title: 'Zovio AI Usage, Plans & Gemini Key', desc: 'View your AI usage limit, upgrade your plan, or paste your own Gemini API key', tab: 'ai', selector: '#zovioAiSettingsCard', keywords: 'ai zovio gemini limit quota upgrade plan summarize pdf calendar api key' },
-  { id: 'update', title: 'Check for Updates (v1.1.38)', desc: 'Check if a newer Zovio version is ready and install in-app', tab: 'updates', selector: '#settingsUpdateCard', keywords: 'update version upgrade release install patch' },
+  { id: 'update', title: 'Check for Updates (v1.1.39)', desc: 'Check if a newer Zovio version is ready and install in-app', tab: 'updates', selector: '#settingsUpdateCard', keywords: 'update version upgrade release install patch' },
   { id: 'startup', title: 'Launch on Windows Startup', desc: 'Start Zovio automatically when Windows boots', tab: 'updates', selector: '#openAtLoginCheckbox', keywords: 'windows startup boot tray auto launch', desktopOnly: true },
   { id: 'winshare', title: 'Windows 11 Share & Context Menu', desc: 'Share files & links from Windows Share List or Explorer right-click', tab: 'updates', selector: '#winShareCard', keywords: 'windows share sendto context menu explorer file sharetarget', desktopOnly: true },
   { id: 'delete', title: 'Sign Out & Delete Account', desc: 'Sign out on this device or permanently delete your Zovio account', tab: 'account', selector: '#triggerDeleteModalBtn', keywords: 'delete remove account danger zone signout logout' }
@@ -3813,7 +3817,7 @@ async function renderProfileView(tab = currentSettingsTab) {
       return 'Usage limit, upgrade plans & Gemini key';
     }
     if (cat.id === 'updates') {
-      const v = localStorage.getItem('fireupp.installedVersion') || '1.1.38';
+      const v = localStorage.getItem('fireupp.installedVersion') || '1.1.39';
       return `Version v${v} · Auto-updates & startup`;
     }
     return cat.desc;
@@ -6546,7 +6550,7 @@ async function renderProfileView(tab = currentSettingsTab) {
 
   // TAB: APP & UPDATES
   else if (tab === 'updates') {
-    const installedVer = localStorage.getItem('fireupp.installedVersion') || '1.1.38';
+    const installedVer = localStorage.getItem('fireupp.installedVersion') || '1.1.39';
     mainArea.innerHTML = `
       <div class="settings-pane-wrap">
         <div class="settings-pane-head">
@@ -10761,7 +10765,7 @@ function renderCallsView(target = '#chatCallsPane') {
             </div>
             <h2 class="calls-hub-title">ZovioCalls History</h2>
           </div>
-          <p class="calls-hub-sub">Audio & video calls with duration, date & 30-day automatic auto-deletion ⏳</p>
+          <p class="calls-hub-sub">Audio &amp; video calls with duration, date &amp; 30-day automatic deletion</p>
         </div>
 
         <div class="row gap-s" style="align-items:center">
@@ -10773,10 +10777,10 @@ function renderCallsView(target = '#chatCallsPane') {
 
       <!-- Auto-Deletion Policy Banner -->
       <div class="calls-policy-card">
-        <div class="calls-policy-icon">⏳</div>
+        <div class="calls-policy-icon">${icon('clock')}</div>
         <div class="calls-policy-text">
-          <strong>30-Day Auto-Purge Policy Active</strong>
-          <p>Every call record is automatically and permanently deleted from our servers 30 days after the call date.</p>
+          <strong>30-day auto-purge active</strong>
+          <p>Call records are automatically removed 30 days after the call date.</p>
         </div>
       </div>
 
@@ -11438,7 +11442,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   const tbUpdateBtn = document.getElementById('tbUpdateBtn');
   if (tbUpdateBtn) {
     tbUpdateBtn.onclick = () => {
-      installInAppUpdate(S.latestUpdateInfo || { version: '1.1.38', buildHash: S.latestBuildHash || String(Date.now()) });
+      installInAppUpdate(S.latestUpdateInfo || { version: '1.1.39', buildHash: S.latestBuildHash || String(Date.now()) });
     };
   }
 
@@ -11560,7 +11564,7 @@ function showInAppUpdatePrompt(res, forceShow = false) {
         <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:rgba(16,185,129,0.2);color:#34d399;font-size:16px;">⚡</span>
         <div>
           <div>New Update Available</div>
-          <div style="font-size:11px;font-weight:600;color:#94a3b8;">Version ${esc(res.version || '1.1.38')} &bull; Ready to install</div>
+          <div style="font-size:11px;font-weight:600;color:#94a3b8;">Version ${esc(res.version || '1.1.39')} &bull; Ready to install</div>
         </div>
       </div>
       <button type="button" id="closeUpdateBanner" style="background:none;border:none;color:#94a3b8;font-size:16px;cursor:pointer;padding:2px 6px;" title="Dismiss">✕</button>
@@ -11619,7 +11623,7 @@ async function checkAppVersion(manualTrigger = false) {
       const banner = document.getElementById('appUpdateBanner');
       if (banner) banner.remove();
       if (manualTrigger) {
-        toast(`You are running the latest version of Zovio (v${res.version || '1.1.38'})!`, 'ok');
+        toast(`You are running the latest version of Zovio (v${res.version || '1.1.39'})!`, 'ok');
       }
     }
   } catch (_) {}
