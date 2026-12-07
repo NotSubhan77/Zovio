@@ -30950,3 +30950,150 @@ input.zsel-native-hidden {
     border-color: #111316 !important;
   }
 }
+
+/* ==========================================================================
+   v1.1.40 — Sliding Circular Hero Profile Photo Beside `•••` + Crisp Button Contrast
+   ========================================================================== */
+
+.chat-hero-mini-ava {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  /* Sliding circular hero photo that settles right beside the `•••` three dots */
+  .chat-hero-mini-ava {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 0;
+    min-width: 0;
+    height: 40px;
+    padding: 0;
+    margin: 0;
+    border: 0 solid rgba(255, 255, 255, 0.24);
+    border-radius: 50%;
+    overflow: hidden;
+    background: #1c1e22;
+    cursor: pointer;
+    flex-shrink: 0;
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) scale(0.42);
+    pointer-events: none;
+    transition: width 300ms cubic-bezier(0.22, 1, 0.36, 1),
+                min-width 300ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-width 220ms ease,
+                opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+                transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform, opacity, width;
+  }
+  .chat-hero-mini-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+    display: block;
+    border-radius: 50%;
+  }
+  .chat-hero-mini-img.hidden,
+  .chat-hero-mini-fallback.hidden {
+    display: none !important;
+  }
+  .chat-hero-mini-fallback {
+    width: 100%;
+    height: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 600;
+    color: #ffffff;
+    border-radius: 50%;
+  }
+
+  /* When scrolled/swiped up: hero banner shrinks smoothly toward top-left & settles beside `•••` as a circular profile pic */
+  #view-chats .list-pane.is-hero-collapsed .chat-hero-bg {
+    transform: translate3d(-16%, -120px, 0) scale(0.72) !important;
+    opacity: 0 !important;
+  }
+  #view-chats .list-pane.is-hero-collapsed .chat-hero-mini-ava {
+    width: 40px !important;
+    min-width: 40px !important;
+    border-width: 1.5px !important;
+    opacity: 1 !important;
+    transform: translate3d(0, 0, 0) scale(1) !important;
+    pointer-events: auto;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
+  }
+  [data-theme="light"] #view-chats .list-pane.is-hero-collapsed .chat-hero-mini-ava {
+    border-color: rgba(15, 23, 42, 0.14) !important;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+  }
+
+  /* CRITICAL CONTRAST FIX:
+     Override legacy `.btn.primary span / svg` and `.ws-tabs button.active span / svg` white text rules
+     so every white-background button in dark theme renders crisp dark ink (#0e0f10) on its text & icons! */
+  #view-calls #callsNewCallBtn,
+  #view-calls #callsNewCallBtn *,
+  #view-calls #callsEmptyNewBtn,
+  #view-calls #callsEmptyNewBtn *,
+  #view-status #newStatusPhotoBtn,
+  #view-status #newStatusPhotoBtn *,
+  #view-workspace .ws-tabs button.active,
+  #view-workspace .ws-tabs button.active *,
+  #view-workspace .btn.primary,
+  #view-workspace .btn.primary *,
+  #view-workspace .zn-compose-fab,
+  #view-workspace .zn-compose-fab *,
+  #view-profile .btn.primary,
+  #view-profile .btn.primary *,
+  .hero-circle-btn.hero-circle-primary,
+  .hero-circle-btn.hero-circle-primary *,
+  .rail .rail-btn.active,
+  .rail .rail-btn.active * {
+    color: #0e0f10 !important;
+  }
+  #view-calls #callsNewCallBtn svg,
+  #view-calls #callsEmptyNewBtn svg,
+  #view-status #newStatusPhotoBtn svg,
+  #view-workspace .ws-tabs button.active svg,
+  #view-workspace .btn.primary svg,
+  #view-workspace .zn-compose-fab svg,
+  #view-profile .btn.primary svg,
+  .hero-circle-btn.hero-circle-primary svg,
+  .rail .rail-btn.active svg {
+    stroke: #0e0f10 !important;
+  }
+
+  /* Light theme parity: crisp white text & icons on every dark #111316 primary button */
+  [data-theme="light"] #view-calls #callsNewCallBtn,
+  [data-theme="light"] #view-calls #callsNewCallBtn *,
+  [data-theme="light"] #view-calls #callsEmptyNewBtn,
+  [data-theme="light"] #view-calls #callsEmptyNewBtn *,
+  [data-theme="light"] #view-status #newStatusPhotoBtn,
+  [data-theme="light"] #view-status #newStatusPhotoBtn *,
+  [data-theme="light"] #view-workspace .ws-tabs button.active,
+  [data-theme="light"] #view-workspace .ws-tabs button.active *,
+  [data-theme="light"] #view-workspace .btn.primary,
+  [data-theme="light"] #view-workspace .btn.primary *,
+  [data-theme="light"] #view-workspace .zn-compose-fab,
+  [data-theme="light"] #view-workspace .zn-compose-fab *,
+  [data-theme="light"] #view-profile .btn.primary,
+  [data-theme="light"] #view-profile .btn.primary *,
+  [data-theme="light"] .hero-circle-btn.hero-circle-primary,
+  [data-theme="light"] .hero-circle-btn.hero-circle-primary *,
+  [data-theme="light"] .rail .rail-btn.active,
+  [data-theme="light"] .rail .rail-btn.active * {
+    color: #ffffff !important;
+  }
+  [data-theme="light"] #view-calls #callsNewCallBtn svg,
+  [data-theme="light"] #view-calls #callsEmptyNewBtn svg,
+  [data-theme="light"] #view-status #newStatusPhotoBtn svg,
+  [data-theme="light"] #view-workspace .ws-tabs button.active svg,
+  [data-theme="light"] #view-workspace .btn.primary svg,
+  [data-theme="light"] #view-workspace .zn-compose-fab svg,
+  [data-theme="light"] #view-profile .btn.primary svg,
+  [data-theme="light"] .hero-circle-btn.hero-circle-primary svg,
+  [data-theme="light"] .rail .rail-btn.active svg {
+    stroke: #ffffff !important;
+  }
+}

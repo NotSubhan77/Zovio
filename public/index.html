@@ -8,12 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="preload" href="/css/style.css?v=60" as="style">
-  <link rel="preload" href="/js/core.js?v=72" as="script">
+  <link rel="preload" href="/css/style.css?v=61" as="style">
+  <link rel="preload" href="/js/core.js?v=73" as="script">
   <link rel="preload" href="/js/chat.js?v=65" as="script">
   <link rel="preload" href="/js/workspace.js?v=46" as="script">
   <link rel="preload" href="/js/meetings.js?v=43" as="script">
-  <link rel="stylesheet" href="/css/style.css?v=60">
+  <link rel="stylesheet" href="/css/style.css?v=61">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -157,6 +157,10 @@
           <div class="chat-hero-topbar">
             <div class="chat-hero-topbar-left">
               <button type="button" class="hero-circle-btn" id="chatMobileMenuBtn" title="Menu" aria-label="Menu"><i data-icon="more"></i></button>
+              <button type="button" class="chat-hero-mini-ava" id="chatHeroMiniAva" title="Expand header" aria-label="Expand header">
+                <img id="chatHeroMiniImg" class="chat-hero-mini-img hidden" alt="" decoding="async">
+                <span id="chatHeroMiniFallback" class="chat-hero-mini-fallback"></span>
+              </button>
               <div class="chat-hero-inline-meta" id="chatHeroInlineMeta">
                 <span class="chat-hero-inline-title" id="chatHeroInlineTitle">Chats</span>
                 <span class="chat-hero-inline-sub" id="chatHeroInlineSub">All caught up</span>
@@ -239,7 +243,7 @@
   <script src="/js/crypto.js?v=21"></script>
   <script src="/js/localdb.js?v=26"></script>
   <script src="/js/gdrive.js?v=26"></script>
-  <script src="/js/core.js?v=72"></script>
+  <script src="/js/core.js?v=73"></script>
   <script src="/js/chat.js?v=65"></script>
   <script src="/js/workspace.js?v=46"></script>
   <script src="/js/meetings.js?v=43"></script>
