@@ -1286,22 +1286,58 @@ function renderChatList() {
 
 async function _renderChatListActual() {
   const isFire = S.view === 'firecasts';
-  $('#listTitle').textContent = isFire ? 'ZovioCasts' : 'ZovioChats';
+  const titleEl = $('#listTitle');
+  if (titleEl) {
+    const fullSpan = titleEl.querySelector('.list-title-full');
+    const shortSpan = titleEl.querySelector('.list-title-short');
+    if (fullSpan && shortSpan) {
+      fullSpan.textContent = isFire ? 'ZovioCasts' : 'ZovioChats';
+      shortSpan.textContent = isFire ? 'Casts' : 'Chats';
+    } else {
+      titleEl.textContent = isFire ? 'ZovioCasts' : 'ZovioChats';
+    }
+  }
+
+  // Pre-compute visible unread counts for filter pills & mobile hero subtitle
+  const allActiveMainChats = Array.from(S.chats.values()).filter(c => {
+    if (c.type === 'channel' || c.isDeleted || (c.deletedBy || []).includes(S.user?.id)) return false;
+    if (c.type === 'dm' && c.ownerId !== S.user?.id && !c.isAccepted && !c.lastMessage) return false;
+    if (isChatLocked(c.id) || isChatHidden(c.id)) return false;
+    return true;
+  });
+  const unreadChatItems = allActiveMainChats
+    .filter(c => (c.unread || 0) > 0)
+    .sort((a, b) => (b.lastMessage?.ts || b.updatedAt || b.createdAt || 0) - (a.lastMessage?.ts || a.updatedAt || a.createdAt || 0));
+  const unreadChatCount = unreadChatItems.length;
+  const unreadMsgsTotal = unreadChatItems.reduce((s, c) => s + (c.unread || 0), 0);
 
   const filters = isFire
     ? [['all', 'Following'], ['discover', 'Discover']]
-    : [['all', 'All'], ['dm', 'Direct'], ['group', 'Groups'], ['self', 'Saved']];
+    : [['all', 'All'], ['unread', 'Unread'], ['dm', 'Direct'], ['group', 'Groups'], ['self', 'Saved']];
 
   const filtersEl = $('#listFilters');
-  const filterSig = `${isFire ? '1' : '0'}:${S.filter}`;
+  const filterSig = `${isFire ? '1' : '0'}:${S.filter}:${unreadChatCount}`;
   if (filtersEl && filtersEl.dataset.sig !== filterSig) {
     filtersEl.dataset.sig = filterSig;
-    filtersEl.innerHTML = filters.map(([k, label]) =>
-      `<button class="chip ${S.filter === k ? 'active' : ''}" data-f="${k}">${label}</button>`
-    ).join('');
+    const chipsHtml = filters.map(([k, label]) => {
+      const cntBadge = (k === 'unread' && unreadChatCount > 0)
+        ? ` <span class="chip-cnt">${unreadChatCount}</span>`
+        : '';
+      return `<button type="button" class="chip ${S.filter === k ? 'active' : ''}" data-f="${k}">${label}${cntBadge}</button>`;
+    }).join('');
+    const addChipHtml = !isFire
+      ? `<button type="button" class="chip chip-add-btn" data-add-chat="1" title="New conversation" aria-label="New conversation">${icon('plus')}</button>`
+      : '';
+    filtersEl.innerHTML = chipsHtml + addChipHtml;
     if (!filtersEl._delegated) {
       filtersEl._delegated = true;
       filtersEl.addEventListener('click', e => {
+        const addBtn = e.target.closest('button[data-add-chat]');
+        if (addBtn) {
+          SoundFX?.play?.('click');
+          S.view === 'firecasts' ? openNewChannelModal?.() : openNewChatModal?.();
+          return;
+        }
         const btn = e.target.closest('button[data-f]');
         if (!btn) return;
         S.filter = btn.dataset.f;
@@ -1413,7 +1449,8 @@ async function _renderChatListActual() {
 
     // Normal main list excludes both Locked Chats and Hidden Chats unless searching or unlocked
     list = list.filter(c => !isChatLocked(c.id) && !isChatHidden(c.id));
-    if (S.filter !== 'all') list = list.filter(c => c.type === S.filter);
+    if (S.filter === 'unread') list = list.filter(c => (c.unread || 0) > 0);
+    else if (S.filter !== 'all') list = list.filter(c => c.type === S.filter);
     const sortChatListFn = arr => arr.sort((a, b) => {
       const aPin = Boolean(a.isPinnedChat || (S.user?.pinnedChats && S.user.pinnedChats.includes(a.id)));
       const bPin = Boolean(b.isPinnedChat || (S.user?.pinnedChats && S.user.pinnedChats.includes(b.id)));
@@ -1456,6 +1493,30 @@ async function _renderChatListActual() {
   const bc = $('#badge-chats'), bf = $('#badge-firecasts');
   if (bc) { bc.textContent = unreadChats; bc.classList.toggle('hidden', !unreadChats); }
   if (bf) { bf.textContent = unreadFire; bf.classList.toggle('hidden', !unreadFire); }
+
+  // Update mobile editorial hero subtitle dynamically
+  const heroSub = $('#chatHeroSub');
+  if (heroSub) {
+    let subText = 'All caught up';
+    if (isFire) {
+      const followedCount = Array.from(S.chats.values()).filter(c => c.type === 'channel' && c.isFollowing).length;
+      if (unreadFire > 0) subText = `${unreadFire} unread in Casts`;
+      else if (followedCount > 0) subText = `${followedCount} followed ${followedCount === 1 ? 'channel' : 'channels'}`;
+      else subText = 'Discover channels';
+    } else if (S.hiddenVaultOpen) {
+      subText = `${hiddenVaultChats.length} hidden ${hiddenVaultChats.length === 1 ? 'chat' : 'chats'}`;
+    } else if (S.lockedFolderOpen) {
+      subText = `${lockedFolderChats.length} locked ${lockedFolderChats.length === 1 ? 'chat' : 'chats'}`;
+    } else if (unreadChatCount === 1) {
+      const topUnread = unreadChatItems[0];
+      const topTitle = chatDisplay(topUnread).title || 'a contact';
+      subText = `${topUnread.unread} unread from ${topTitle}`;
+    } else if (unreadChatCount > 1) {
+      subText = `${unreadMsgsTotal} unread across ${unreadChatCount} chats`;
+    }
+    if (heroSub.textContent !== subText) heroSub.textContent = subText;
+  }
+  if (typeof window.syncChatHeroBackdrop === 'function') window.syncChatHeroBackdrop();
 
   let extraPeopleHTML = '';
   if (!isFire && qClean) {
@@ -1526,8 +1587,10 @@ async function _renderChatListActual() {
     if (isBlocked) statusBadges += `<span class="chat-mini-tag blocked" title="Blocked">${icon('ban')}</span>`;
     if (isMuted) statusBadges += `<span class="chat-mini-tag muted" title="Muted">${icon('bellOff')}</span>`;
 
+    const hasUnread = !isActive && Number(c.unread || 0) > 0;
+
     return `
-      <div class="chat-row ${isActive ? 'active' : ''}" data-id="${c.id}">
+      <div class="chat-row ${isActive ? 'active' : ''} ${hasUnread ? 'has-unread' : ''}" data-id="${c.id}">
         ${avatarHTML(d.ava)}
         <div class="chat-row-main">
           <div class="chat-row-top">

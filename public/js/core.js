@@ -544,7 +544,39 @@ function renderMe() {
     me.innerHTML = avatarHTML(S.user, 'sm');
     me.classList.toggle('has-photo', hasPhoto);
   }
+  window.syncChatHeroBackdrop?.();
 }
+
+window.syncChatHeroBackdrop = function syncChatHeroBackdrop() {
+  const bg = $('#chatHeroBg');
+  const img = $('#chatHeroImg');
+  if (!bg || !img) return;
+  let customCover = '';
+  try { customCover = localStorage.getItem('zovio.chatHeroCover.v1') || ''; } catch {}
+  const userAv = S.user?.avatar && typeof S.user.avatar === 'string' &&
+    (S.user.avatar.startsWith('data:image/') || S.user.avatar.startsWith('http://') || S.user.avatar.startsWith('https://') || S.user.avatar.startsWith('/')) &&
+    S.user.avatar.length > 5
+    ? getCachedAvatarSrc(S.user.avatar)
+    : '';
+  const src = customCover || userAv;
+  if (src) {
+    if (img.dataset.heroSrc !== src) {
+      img.dataset.heroSrc = src;
+      img.src = src;
+    }
+    img.classList.remove('hidden');
+    bg.classList.add('has-hero-img');
+    img.onerror = () => {
+      img.classList.add('hidden');
+      bg.classList.remove('has-hero-img');
+    };
+  } else {
+    img.removeAttribute('src');
+    delete img.dataset.heroSrc;
+    img.classList.add('hidden');
+    bg.classList.remove('has-hero-img');
+  }
+};
 
 const THEME_COLOR_PALETTE = {
   '#2563eb': { name: 'Cobalt Ink', secondary: '#2563eb' },
@@ -3130,7 +3162,7 @@ function connectWS() {
           }
           if (prevHash && prevHash !== msg.buildHash) {
             showInAppUpdatePrompt({
-              version: msg.version || '1.1.37',
+              version: msg.version || '1.1.38',
               buildHash: msg.buildHash,
               downloadUrl: window.location.origin + '/download/Zovio_Setup.exe?v=' + msg.buildHash
             });
@@ -3635,7 +3667,7 @@ const SETTINGS_FEATURE_INDEX = [
   { id: 'wifisync', title: 'Same-WiFi Phone ↔ PC Sync', desc: 'Automatically transfer local chats & media from phone to PC on same Wi-Fi', tab: 'devices', selector: '#lanSyncCard', keywords: 'wifi network sync transfer phone pc localdb peer' },
   { id: 'linkqr', title: 'Linked Devices & QR Scanner', desc: 'Scan a PC QR code from your phone or manage active desktop sessions', tab: 'devices', selector: '#linkedDevicesList', keywords: 'qr code link device desktop phone session unlink' },
   { id: 'ai', title: 'Zovio AI Usage, Plans & Gemini Key', desc: 'View your AI usage limit, upgrade your plan, or paste your own Gemini API key', tab: 'ai', selector: '#zovioAiSettingsCard', keywords: 'ai zovio gemini limit quota upgrade plan summarize pdf calendar api key' },
-  { id: 'update', title: 'Check for Updates (v1.1.37)', desc: 'Check if a newer Zovio version is ready and install in-app', tab: 'updates', selector: '#settingsUpdateCard', keywords: 'update version upgrade release install patch' },
+  { id: 'update', title: 'Check for Updates (v1.1.38)', desc: 'Check if a newer Zovio version is ready and install in-app', tab: 'updates', selector: '#settingsUpdateCard', keywords: 'update version upgrade release install patch' },
   { id: 'startup', title: 'Launch on Windows Startup', desc: 'Start Zovio automatically when Windows boots', tab: 'updates', selector: '#openAtLoginCheckbox', keywords: 'windows startup boot tray auto launch', desktopOnly: true },
   { id: 'winshare', title: 'Windows 11 Share & Context Menu', desc: 'Share files & links from Windows Share List or Explorer right-click', tab: 'updates', selector: '#winShareCard', keywords: 'windows share sendto context menu explorer file sharetarget', desktopOnly: true },
   { id: 'delete', title: 'Sign Out & Delete Account', desc: 'Sign out on this device or permanently delete your Zovio account', tab: 'account', selector: '#triggerDeleteModalBtn', keywords: 'delete remove account danger zone signout logout' }
@@ -3781,7 +3813,7 @@ async function renderProfileView(tab = currentSettingsTab) {
       return 'Usage limit, upgrade plans & Gemini key';
     }
     if (cat.id === 'updates') {
-      const v = localStorage.getItem('fireupp.installedVersion') || '1.1.37';
+      const v = localStorage.getItem('fireupp.installedVersion') || '1.1.38';
       return `Version v${v} · Auto-updates & startup`;
     }
     return cat.desc;
@@ -6514,7 +6546,7 @@ async function renderProfileView(tab = currentSettingsTab) {
 
   // TAB: APP & UPDATES
   else if (tab === 'updates') {
-    const installedVer = localStorage.getItem('fireupp.installedVersion') || '1.1.37';
+    const installedVer = localStorage.getItem('fireupp.installedVersion') || '1.1.38';
     mainArea.innerHTML = `
       <div class="settings-pane-wrap">
         <div class="settings-pane-head">
@@ -11133,6 +11165,123 @@ window.addEventListener('DOMContentLoaded', async () => {
     SoundFX.play('click');
     S.view === 'firecasts' ? openNewChannelModal() : openNewChatModal();
   };
+  const mobileNewBtn = $('#chatMobileNewBtn');
+  if (mobileNewBtn) {
+    mobileNewBtn.onclick = () => {
+      SoundFX.play('click');
+      S.view === 'firecasts' ? openNewChannelModal() : openNewChatModal();
+    };
+  }
+  const mobileCamBtn = $('#chatMobileCamBtn');
+  if (mobileCamBtn) {
+    mobileCamBtn.onclick = () => {
+      SoundFX.play('click');
+      if (typeof openCreateStatusModal === 'function') openCreateStatusModal('image');
+      else switchView('status');
+    };
+  }
+  const searchAiBtn = $('#chatSearchAiBtn');
+  if (searchAiBtn) {
+    searchAiBtn.onclick = () => {
+      SoundFX.play('click');
+      if (window.ZovioAI?.openHub) window.ZovioAI.openHub('summarize');
+      else $('#chatListAiBtn')?.click();
+    };
+  }
+  const mobileMenuBtn = $('#chatMobileMenuBtn');
+  if (mobileMenuBtn) {
+    mobileMenuBtn.onclick = e => {
+      e.stopPropagation();
+      const existing = document.getElementById('chatHeroOverflowMenu');
+      if (existing) { existing.remove(); return; }
+      window.closeAllFloatingMenus?.();
+      const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+      let hasCustomCover = false;
+      try { hasCustomCover = Boolean(localStorage.getItem('zovio.chatHeroCover.v1')); } catch {}
+      const rect = mobileMenuBtn.getBoundingClientRect();
+      const menu = document.createElement('div');
+      menu.id = 'chatHeroOverflowMenu';
+      menu.className = 'chat-hero-menu';
+      menu.style.top = `${Math.round(rect.bottom + 8)}px`;
+      menu.style.left = `${Math.max(12, Math.round(rect.left))}px`;
+      menu.innerHTML = `
+        <button type="button" class="chat-hero-menu-item" data-hero-act="ai">${icon('sparkle')}<span>Zovio AI Studio</span></button>
+        <button type="button" class="chat-hero-menu-item" data-hero-act="theme">${icon(isDark ? 'sun' : 'moon')}<span>${isDark ? 'Light mode' : 'Dark mode'}</span></button>
+        <button type="button" class="chat-hero-menu-item" data-hero-act="cover">${icon('imagePlus')}<span>Change header photo</span></button>
+        ${hasCustomCover ? `<button type="button" class="chat-hero-menu-item" data-hero-act="reset-cover">${icon('trash')}<span>Reset header photo</span></button>` : ''}
+        <div class="chat-hero-menu-sep"></div>
+        <button type="button" class="chat-hero-menu-item" data-hero-act="devices">${icon('grid')}<span>Linked devices</span></button>
+        <button type="button" class="chat-hero-menu-item" data-hero-act="settings">${icon('user')}<span>Profile & settings</span></button>
+      `;
+      document.body.appendChild(menu);
+      const closeMenu = ev => {
+        if (!ev || !menu.contains(ev.target)) {
+          menu.remove();
+          document.removeEventListener('click', closeMenu, true);
+        }
+      };
+      setTimeout(() => document.addEventListener('click', closeMenu, true), 0);
+      menu.addEventListener('click', ev => {
+        const item = ev.target.closest('[data-hero-act]');
+        if (!item) return;
+        const act = item.dataset.heroAct;
+        menu.remove();
+        document.removeEventListener('click', closeMenu, true);
+        if (act === 'ai') {
+          if (window.ZovioAI?.openHub) window.ZovioAI.openHub('summarize');
+          else $('#chatListAiBtn')?.click();
+        } else if (act === 'theme') {
+          SoundFX.play('toggle');
+          applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+        } else if (act === 'cover') {
+          const inp = document.createElement('input');
+          inp.type = 'file';
+          inp.accept = 'image/*';
+          inp.onchange = async () => {
+            const file = inp.files?.[0];
+            if (!file) return;
+            try {
+              const dataUrl = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                  const im = new Image();
+                  im.onload = () => {
+                    const maxDim = 960;
+                    const scale = Math.min(1, maxDim / Math.max(im.width, im.height));
+                    const w = Math.max(1, Math.round(im.width * scale));
+                    const h = Math.max(1, Math.round(im.height * scale));
+                    const cv = document.createElement('canvas');
+                    cv.width = w; cv.height = h;
+                    const ctx = cv.getContext('2d');
+                    ctx.drawImage(im, 0, 0, w, h);
+                    resolve(cv.toDataURL('image/jpeg', 0.84));
+                  };
+                  im.onerror = reject;
+                  im.src = reader.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+              });
+              localStorage.setItem('zovio.chatHeroCover.v1', dataUrl);
+              window.syncChatHeroBackdrop?.();
+              toast('Chat header photo updated', 'ok');
+            } catch {
+              toast('Could not load that image', 'err');
+            }
+          };
+          inp.click();
+        } else if (act === 'reset-cover') {
+          try { localStorage.removeItem('zovio.chatHeroCover.v1'); } catch {}
+          window.syncChatHeroBackdrop?.();
+          toast('Header photo reset', 'ok');
+        } else if (act === 'devices') {
+          openProfileModal('devices');
+        } else if (act === 'settings') {
+          openProfileModal(window.innerWidth <= 900 ? 'directory' : 'account');
+        }
+      });
+    };
+  }
   const searchIn = $('#listSearch');
   const searchClear = $('#listSearchClear');
   if (searchIn) {
@@ -11140,7 +11289,9 @@ window.addEventListener('DOMContentLoaded', async () => {
       const rawVal = e.target.value.trim();
       const val = rawVal.toLowerCase();
       S.search = val;
-      if (searchClear) searchClear.classList.toggle('hidden', !e.target.value);
+      const hasVal = Boolean(e.target.value);
+      if (searchClear) searchClear.classList.toggle('hidden', !hasVal);
+      if (searchAiBtn) searchAiBtn.classList.toggle('hidden', hasVal);
       renderChatList();
       if (rawVal.length >= 4 && S.user?.hasChatLockPin && (S.user?.hiddenChats || []).length && !S.hiddenVaultOpen && typeof window.tryUnlockHiddenVaultBySearch === 'function') {
         window.tryUnlockHiddenVaultBySearch(rawVal);
@@ -11158,6 +11309,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         searchIn.value = '';
         S.search = '';
         searchClear.classList.add('hidden');
+        if (searchAiBtn) searchAiBtn.classList.remove('hidden');
         searchIn.focus();
       }
       renderChatList();
@@ -11286,7 +11438,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   const tbUpdateBtn = document.getElementById('tbUpdateBtn');
   if (tbUpdateBtn) {
     tbUpdateBtn.onclick = () => {
-      installInAppUpdate(S.latestUpdateInfo || { version: '1.1.37', buildHash: S.latestBuildHash || String(Date.now()) });
+      installInAppUpdate(S.latestUpdateInfo || { version: '1.1.38', buildHash: S.latestBuildHash || String(Date.now()) });
     };
   }
 
@@ -11408,7 +11560,7 @@ function showInAppUpdatePrompt(res, forceShow = false) {
         <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:rgba(16,185,129,0.2);color:#34d399;font-size:16px;">⚡</span>
         <div>
           <div>New Update Available</div>
-          <div style="font-size:11px;font-weight:600;color:#94a3b8;">Version ${esc(res.version || '1.1.37')} &bull; Ready to install</div>
+          <div style="font-size:11px;font-weight:600;color:#94a3b8;">Version ${esc(res.version || '1.1.38')} &bull; Ready to install</div>
         </div>
       </div>
       <button type="button" id="closeUpdateBanner" style="background:none;border:none;color:#94a3b8;font-size:16px;cursor:pointer;padding:2px 6px;" title="Dismiss">✕</button>
@@ -11467,7 +11619,7 @@ async function checkAppVersion(manualTrigger = false) {
       const banner = document.getElementById('appUpdateBanner');
       if (banner) banner.remove();
       if (manualTrigger) {
-        toast(`You are running the latest version of Zovio (v${res.version || '1.1.37'})!`, 'ok');
+        toast(`You are running the latest version of Zovio (v${res.version || '1.1.38'})!`, 'ok');
       }
     }
   } catch (_) {}

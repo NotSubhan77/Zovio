@@ -13,7 +13,7 @@
  */
 import { DurableObject } from "cloudflare:workers";
 
-const APP_VERSION = "1.1.37";
+const APP_VERSION = "1.1.38";
 const DEFAULT_RAZORPAY_TEST_KEY_ID = "rzp_test_TzXvVUr1oeHz60";
 const PAYMENT_ID_RE = /^pay_[A-Za-z0-9]{10,24}$/;
 const ORDER_ID_RE = /^order_[A-Za-z0-9]{10,24}$/;

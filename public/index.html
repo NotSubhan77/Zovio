@@ -7,13 +7,13 @@
 <link rel="icon" type="image/png" href="/logo-64.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="preload" href="/css/style.css?v=58" as="style">
-  <link rel="preload" href="/js/core.js?v=70" as="script">
-  <link rel="preload" href="/js/chat.js?v=63" as="script">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="preload" href="/css/style.css?v=59" as="style">
+  <link rel="preload" href="/js/core.js?v=71" as="script">
+  <link rel="preload" href="/js/chat.js?v=64" as="script">
   <link rel="preload" href="/js/workspace.js?v=46" as="script">
   <link rel="preload" href="/js/meetings.js?v=43" as="script">
-  <link rel="stylesheet" href="/css/style.css?v=58">
+  <link rel="stylesheet" href="/css/style.css?v=59">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -149,16 +149,31 @@
     <!-- Chats + ZovioCasts share this layout -->
     <section id="view-chats" class="view view-anim">
       <aside class="list-pane">
+        <div class="chat-hero-bg" id="chatHeroBg" aria-hidden="true">
+          <img id="chatHeroImg" class="chat-hero-img hidden" alt="" decoding="async">
+          <div class="chat-hero-scrim"></div>
+        </div>
         <header class="pane-head">
-          <h2 id="listTitle">ZovioChats</h2>
-          <div class="row gap-s" style="align-items:center">
+          <div class="chat-hero-topbar">
+            <button type="button" class="hero-circle-btn" id="chatMobileMenuBtn" title="Menu" aria-label="Menu"><i data-icon="more"></i></button>
+            <div class="chat-hero-topbar-right">
+              <button type="button" class="hero-circle-btn" id="chatMobileCamBtn" title="Add Status" aria-label="Add Status"><i data-icon="camera"></i></button>
+              <button type="button" class="hero-circle-btn hero-circle-primary" id="chatMobileNewBtn" title="New Conversation" aria-label="New Conversation"><i data-icon="plus"></i></button>
+            </div>
+          </div>
+          <div class="pane-head-title-block">
+            <h2 id="listTitle"><span class="list-title-full">ZovioChats</span><span class="list-title-short">Chats</span></h2>
+            <p class="chat-hero-sub" id="chatHeroSub">All caught up</p>
+          </div>
+          <div class="row gap-s pane-head-desktop-actions" style="align-items:center">
             <button type="button" class="icon-btn zai-head-btn" id="chatListAiBtn" title="Zovio AI Studio"><i data-icon="sparkle"></i></button>
             <button class="icon-btn mobile-theme-btn" id="mobileThemeBtn" title="Toggle Dark / Light Theme"><i data-icon="moon"></i></button>
           </div>
         </header>
         <div class="search">
           <i data-icon="search"></i>
-          <input id="listSearch" placeholder="Search conversations or @handles" autocomplete="off">
+          <input id="listSearch" placeholder="Ask Zovio AI or Search" autocomplete="off">
+          <button type="button" class="search-ai-btn" id="chatSearchAiBtn" title="Ask Zovio AI" aria-label="Ask Zovio AI"><i data-icon="sparkle"></i></button>
           <button type="button" class="search-clear-btn hidden" id="listSearchClear" title="Clear search">✕</button>
         </div>
         <div class="chips" id="listFilters"></div>
@@ -218,8 +233,8 @@
   <script src="/js/crypto.js?v=21"></script>
   <script src="/js/localdb.js?v=26"></script>
   <script src="/js/gdrive.js?v=26"></script>
-  <script src="/js/core.js?v=70"></script>
-  <script src="/js/chat.js?v=63"></script>
+  <script src="/js/core.js?v=71"></script>
+  <script src="/js/chat.js?v=64"></script>
   <script src="/js/workspace.js?v=46"></script>
   <script src="/js/meetings.js?v=43"></script>
   <script src="/js/ai.js?v=3"></script>
